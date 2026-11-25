@@ -230,9 +230,34 @@ ApplicationWindow {
                     anchors.margins: 12
                     z: 1
                     radius: Math.min(3, theme.radius)
-                    color: win.paper
                     border.color: "#c6b99f"
                     border.width: 1
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#f5eddf" }
+                        GradientStop { position: 0.55; color: "#efe6d5" }
+                        GradientStop { position: 1.0; color: "#e6dbc6" }
+                    }
+
+                    // Faint paper grain, fixed in place so it never shimmers.
+                    Canvas {
+                        anchors.fill: parent
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.fillStyle = "rgba(120, 100, 70, 0.035)"
+                            let seed = 7
+                            for (let i = 0; i < 900; ++i) {
+                                seed = (seed * 1103515245 + 12345) & 0x7fffffff
+                                const x = (seed % 1000) / 1000 * width
+                                seed = (seed * 1103515245 + 12345) & 0x7fffffff
+                                const y = (seed % 1000) / 1000 * height
+                                ctx.fillRect(x, y, 1.2, 1.2)
+                            }
+                        }
+                        Component.onCompleted: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                    }
 
                     // A shaded spine gives the page a bound, book-like edge.
                     Rectangle {
