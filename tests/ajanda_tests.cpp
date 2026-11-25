@@ -31,6 +31,7 @@ private slots:
         QTemporaryDir dir;
         Backend backend(dir.path());
         QCOMPARE(backend.fontStyle(), QString("book"));
+        QVERIFY(backend.textColor().isEmpty());
     }
 
     void styleAndPageTypePersist()
@@ -41,6 +42,7 @@ private slots:
             backend.setPageType("dots");
             backend.setFontStyle("hand");
             backend.setFontSize(18);
+            backend.setTextColor("#a44a3f");
             backend.setPageText("Bir not");
             backend.flush();
         }
@@ -48,6 +50,9 @@ private slots:
         QCOMPARE(reopened.pageType(), QString("dots"));
         QCOMPARE(reopened.fontStyle(), QString("hand"));
         QCOMPARE(reopened.fontSize(), 18);
+        QCOMPARE(reopened.textColor(), QString("#a44a3f"));
+        reopened.setTextColor("not-a-colour");
+        QCOMPARE(reopened.textColor(), QString("#a44a3f"));
         QCOMPARE(reopened.pageText(), QString("Bir not"));
         QVERIFY(!reopened.longDate().isEmpty());
     }

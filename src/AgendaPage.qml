@@ -41,7 +41,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         text: modelData
-                        color: win.ink
+                        color: win.textColor
                         placeholderTextColor: win.inkSoft
                         font.family: win.textFont
                         font.italic: win.textItalic

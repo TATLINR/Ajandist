@@ -41,7 +41,7 @@ Item {
         anchors.margins: 24
         text: backend.pageText
         wrapMode: TextArea.Wrap
-        color: win.ink
+        color: win.textColor
         placeholderTextColor: win.inkSoft
         font.family: win.textFont
         font.italic: win.textItalic

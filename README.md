@@ -38,10 +38,14 @@ dilini canlı takip eder.
   tarafından üretilir, indirilen bir dosya yoktur.
 - **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
   aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
-  açıldığında korunur. Kalem renklerinin yanındaki `▱` silgi çizginin sadece
-  üzerine gelen kısmını siler; geri al/yinele silinen kısmı da geri getirir.
+  açıldığında korunur. Renkler ekranda durmaz: `✎` düğmesine veya renkli kalem
+  noktasına tıklayınca palet açılır, bir renk seçince kapanır. `▱` silgi çizginin
+  sadece üzerine gelen kısmını siler; geri al/yinele silinen kısmı da geri getirir.
   Kalem (`✎`, 1–24) ve silgi (`▱`, 6–48) boyutu üst çubuktaki sayı alanlarıyla
   büyütülüp küçültülür. Temizleme düğmesi tüm çizimleri kaldırır.
+- **Yazı renkleri:** Sayfa tipinin yanındaki `Renkler` düğmesi, yazı rengi
+  paletini altında açar. Seçilen renk sayfaya kaydedilir; ilk renk kağıdın
+  kendi mürekkep rengini (krem/siyah moda göre) kullanır.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar

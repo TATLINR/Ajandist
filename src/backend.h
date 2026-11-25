@@ -18,6 +18,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString pageType READ pageType WRITE setPageType NOTIFY pageChanged)
     Q_PROPERTY(QString fontStyle READ fontStyle WRITE setFontStyle NOTIFY styleChanged)
     Q_PROPERTY(int fontSize READ fontSize WRITE setFontSize NOTIFY styleChanged)
+    Q_PROPERTY(QString textColor READ textColor WRITE setTextColor NOTIFY styleChanged)
     Q_PROPERTY(QString pageText READ pageText NOTIFY pageChanged)
     Q_PROPERTY(QVariantList slotTexts READ slotTexts NOTIFY pageChanged)
     Q_PROPERTY(QVariantList strokes READ strokes NOTIFY strokesChanged)
@@ -33,6 +34,7 @@ public:
     QString pageType() const { return m_pageType; }
     QString fontStyle() const { return m_fontStyle; }
     int fontSize() const { return m_fontSize; }
+    QString textColor() const { return m_textColor; }
     QString pageText() const { return m_pageText; }
     QVariantList slotTexts() const;
     QVariantList strokes() const { return m_strokes; }
@@ -50,6 +52,7 @@ public:
     Q_INVOKABLE void setPageType(const QString &type);
     Q_INVOKABLE void setFontStyle(const QString &style);
     Q_INVOKABLE void setFontSize(int size);
+    Q_INVOKABLE void setTextColor(const QString &color);
     Q_INVOKABLE void setSlotText(int index, const QString &text);
     Q_INVOKABLE void setPageText(const QString &text);
     Q_INVOKABLE void saveStrokes(const QVariantList &strokes);
@@ -89,6 +92,7 @@ private:
     QString m_pageType = "agenda";
     QString m_fontStyle = "book";
     int m_fontSize = 15;
+    QString m_textColor; // empty follows the page's ink colour
     QString m_pageText;
     QStringList m_slots;
     QVariantList m_strokes;

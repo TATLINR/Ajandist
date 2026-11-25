@@ -2,6 +2,7 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QColor>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -118,6 +119,18 @@ void Backend::setFontSize(int size) {
     if (size < 11 || size > 24 || size == m_fontSize)
         return;
     m_fontSize = size;
+    savePage();
+    emit styleChanged();
+}
+
+void Backend::setTextColor(const QString &color) {
+    // An empty colour follows the page ink; otherwise only real hex colours
+    // are accepted, so a bad value cannot make the writing unreadable.
+    if (!color.isEmpty() && (color.length() != 7 || color.at(0) != '#' || !QColor::isValidColorName(color)))
+        return;
+    if (color == m_textColor)
+        return;
+    m_textColor = color;
     savePage();
     emit styleChanged();
 }
@@ -287,6 +300,7 @@ void Backend::savePage() {
     page.insert("type", m_pageType);
     page.insert("style", m_fontStyle);
     page.insert("size", m_fontSize);
+    page.insert("ink", m_textColor);
     page.insert("text", m_pageText);
     QJsonArray slotArray;
     for (const QString &slot : m_slots)
@@ -313,6 +327,8 @@ void Backend::loadPage() {
     m_fontSize = page.value("size").toInt(15);
     if (m_fontSize < 11 || m_fontSize > 24)
         m_fontSize = 15;
+    const QString ink = page.value("ink").toString();
+    m_textColor = QColor::isValidColorName(ink) ? ink : QString();
     m_pageText = page.value("text").toString();
 
     m_slots = emptySlots();

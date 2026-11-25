@@ -46,6 +46,7 @@ ApplicationWindow {
     property string penColor: "#8a6a4a"
     property int penWidth: 3
     property int eraserWidth: 16
+    property bool penPaletteOpen: false
 
     // A wide window opens the book: schedule on the left, notes on the right.
     // A narrow window keeps the familiar single sheet and its page selector.
@@ -60,6 +61,7 @@ ApplicationWindow {
                             : "Noto Sans, Liberation Sans"
     property bool textItalic: backend.fontStyle === "hand"
     property int textSize: backend.fontSize
+    property color textColor: backend.textColor === "" ? win.ink : backend.textColor
 
     // Drawing controls are shared by the roomy toolbar and the compact one,
     // so split-screen users get the same tools on their own row.
@@ -72,9 +74,28 @@ ApplicationWindow {
                 visible: win.drawMode
                 color: "#e6ddcc"
             }
+            // The colours stay hidden until the pen itself is clicked.
+            Rectangle {
+                objectName: "penColorDot"
+                visible: win.drawMode
+                width: 20
+                height: 20
+                radius: 10
+                color: win.penColor
+                border.width: win.penPaletteOpen ? 2 : 1
+                border.color: win.penPaletteOpen ? theme.accent : "#f2eadb"
+                ToolTip.visible: penDotMouse.containsMouse
+                ToolTip.text: qsTr("Pen colour")
+                MouseArea {
+                    id: penDotMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: win.penPaletteOpen = !win.penPaletteOpen
+                }
+            }
             Repeater {
                 model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                visible: win.drawMode && !win.eraserMode
+                visible: win.drawMode && win.penPaletteOpen && !win.eraserMode
                 delegate: Rectangle {
                     width: 20
                     height: 20
@@ -87,16 +108,28 @@ ApplicationWindow {
                         onClicked: {
                             win.penColor = modelData
                             win.eraserMode = false
+                            win.penPaletteOpen = false
                         }
                     }
                 }
+            }
+            ToolButton {
+                text: "×"
+                visible: win.drawMode && win.penPaletteOpen && !win.eraserMode
+                onClicked: win.penPaletteOpen = false
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Close")
             }
             ToolButton {
                 text: "▱"
                 checkable: true
                 checked: win.eraserMode
                 visible: win.drawMode
-                onClicked: win.eraserMode = checked
+                onClicked: {
+                    win.eraserMode = checked
+                    if (checked)
+                        win.penPaletteOpen = false
+                }
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Eraser")
             }
@@ -228,7 +261,10 @@ ApplicationWindow {
                             text: "✎"
                             checkable: true
                             checked: win.drawMode
-                            onClicked: win.drawMode = checked
+                            onClicked: {
+                                win.drawMode = checked
+                                win.penPaletteOpen = checked
+                            }
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Draw")
                         }
@@ -267,6 +303,13 @@ ApplicationWindow {
                             Layout.preferredWidth: win.compact ? 96 : -1
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
                             onActivated: backend.setPageType(win.pageTypes[index])
+                        }
+                        ToolButton {
+                            id: textColorButton
+                            text: qsTr("Colors")
+                            onClicked: textColorPalette.open()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Text colour")
                         }
                         Label { text: qsTr("Style"); visible: !win.compact; color: "#e6ddcc" }
                         ComboBox {
@@ -428,6 +471,52 @@ ApplicationWindow {
             id: datePicker
             objectName: "datePicker"
             z: 50
+        }
+
+        // Opens right under the page-type row, as a small "Renkler" palette.
+        Popup {
+            id: textColorPalette
+            objectName: "textColorPalette"
+            width: 218
+            height: 44
+            padding: 8
+            modal: false
+            focus: false
+            onOpened: {
+                const p = textColorButton.mapToItem(win.contentItem, 0, textColorButton.height)
+                x = p.x
+                y = p.y + 4
+            }
+            background: Rectangle {
+                color: win.chrome
+                border.color: theme.accent
+                radius: Math.min(6, theme.radius)
+            }
+            contentItem: Row {
+                spacing: 6
+                Repeater {
+                    model: ["", "#3a332a", "#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
+                    delegate: Rectangle {
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: modelData === "" ? win.ink : modelData
+                        border.width: backend.textColor === modelData ? 2 : 0
+                        border.color: theme.accent
+                        ToolTip.visible: colorMouse.containsMouse
+                        ToolTip.text: modelData === "" ? qsTr("Auto") : modelData
+                        MouseArea {
+                            id: colorMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: {
+                                backend.setTextColor(modelData)
+                                textColorPalette.close()
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
