@@ -7,5 +7,5 @@ Comment[tr]=Stilili yazı, çizim ve hatırlatıcılarla günlük ajanda
 Exec=ajanda %f
 Icon=ajanda
 Terminal=false
-Categories=Utility;Office;
+Categories=Utility;
 StartupWMClass=ajanda
