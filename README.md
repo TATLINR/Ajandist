@@ -4,6 +4,8 @@
 
 Koyu sayfa: ![Koyu sayfa](preview-dark.png)
 
+Geniş ekran: ![İki sayfalı kitap görünümü](preview-spread.png)
+
 Tarihlere göre ayrılan sayfaları olan, seçilen yazı stiliyle yazı yazabildiğiniz,
 sayfa üzerine çizim yapabildiğiniz ve zamanı gelince masaüstü bildirimi gösteren
 hatırlatıcılar ekleyebildiğiniz bir masaüstü ajandası. Omarchy temasını ve
@@ -18,6 +20,9 @@ dilini canlı takip eder.
   (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
   `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem
   geri gelir.
+- **Geniş ekran kitabı:** Pencere 1400 px ve üzerine genişletildiğinde açık bir
+  kitap görünümü olur: solda saat planı, sağda notlar ve çizim, ortada gölgeli
+  sırt. Dar ekranda tek sayfa ve sayfa tipi seçimi kalır.
 - **Ekrandan sayfa değiştirme:** Üstteki `◀ ▶` düğmeleri, takvim simgesi `▦` veya
   tarih yazısıyla açılan aylık takvimden bir gün seçin; sayfanın sol/sağ kenarına
   tıklamak da önceki/sonraki güne geçer.

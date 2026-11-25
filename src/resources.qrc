@@ -4,6 +4,7 @@
         <file alias="AgendaPage.qml">AgendaPage.qml</file>
         <file alias="NotesPage.qml">NotesPage.qml</file>
         <file alias="DrawingCanvas.qml">DrawingCanvas.qml</file>
+        <file alias="PaperSheet.qml">PaperSheet.qml</file>
         <file alias="DatePicker.qml">DatePicker.qml</file>
         <file alias="ReminderDrawer.qml">ReminderDrawer.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>

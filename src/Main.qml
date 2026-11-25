@@ -46,6 +46,11 @@ ApplicationWindow {
     property string penColor: "#8a6a4a"
     property int penWidth: 3
 
+    // A wide window opens the book: schedule on the left, notes on the right.
+    // A narrow window keeps the familiar single sheet and its page selector.
+    readonly property bool spread: width >= 1400
+    property QtObject activeCanvas: spread ? rightSheet.canvas : singleSheet.canvas
+
     // The chosen writing style follows every page, including new ones.
     property string textFont: backend.fontStyle === "book" ? "Noto Serif, Liberation Serif"
                             : backend.fontStyle === "hand" ? "Caveat, Noto Serif, Liberation Serif"
@@ -64,8 +69,8 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Right"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(1) }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; onActivated: backend.goToday() }
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: reminderDrawer.open() }
-    Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: canvas.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: canvas.redo() }
+    Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: activeCanvas.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: activeCanvas.redo() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -185,9 +190,10 @@ ApplicationWindow {
                         spacing: 10
                         anchors.margins: 6
 
-                        Label { text: qsTr("Page"); color: "#e6ddcc" }
+                        Label { text: qsTr("Page"); visible: !win.spread; color: "#e6ddcc" }
                         ComboBox {
                             model: win.pageTypeNames
+                            visible: !win.spread
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
                             onActivated: backend.setPageType(win.pageTypes[index])
                         }
@@ -238,9 +244,9 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Eraser")
                         }
-                        ToolButton { text: "↶"; visible: win.drawMode; onClicked: canvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
-                        ToolButton { text: "↷"; visible: win.drawMode; onClicked: canvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
-                        ToolButton { text: "⌫"; visible: win.drawMode; onClicked: canvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
+                        ToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
+                        ToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
+                        ToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
                     }
                 }
             }
@@ -249,209 +255,98 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Rectangle {
-                    id: paperShadow
-                    anchors.fill: paper
-                    anchors.topMargin: 8
-                    anchors.leftMargin: 8
-                    z: 0
-                    radius: Math.min(6, theme.radius)
-                    color: "#000000"
-                    opacity: 0.3
-                }
-
-                Rectangle {
-                    id: paper
+                Row {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    z: 1
-                    radius: Math.min(3, theme.radius)
-                    border.color: win.pageBorder
-                    border.width: 1
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: win.pageTop }
-                        GradientStop { position: 0.55; color: win.pageMid }
-                        GradientStop { position: 1.0; color: win.pageBottom }
-                    }
+                    spacing: 0
 
-                    // Faint paper grain, fixed in place so it never shimmers.
-                    Canvas {
-                        id: grain
-                        anchors.fill: parent
-                        onPaint: {
-                            const ctx = getContext("2d")
-                            ctx.clearRect(0, 0, width, height)
-                            ctx.fillStyle = win.grainColor
-                            let seed = 7
-                            for (let i = 0; i < 900; ++i) {
-                                seed = (seed * 1103515245 + 12345) & 0x7fffffff
-                                const x = (seed % 1000) / 1000 * width
-                                seed = (seed * 1103515245 + 12345) & 0x7fffffff
-                                const y = (seed % 1000) / 1000 * height
-                                ctx.fillRect(x, y, 1.2, 1.2)
-                            }
+                    Item {
+                        width: win.spread ? (parent.width - 14) / 2 : parent.width
+                        height: parent.height
+
+                        PaperSheet {
+                            id: singleSheet
+                            objectName: "singleSheet"
+                            anchors.fill: parent
+                            visible: !win.spread
+                            side: "single"
+                            drawHere: true
+                            pageSource: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
+                            onTurn: backend.stepDay(delta)
                         }
-                        Component.onCompleted: requestPaint()
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
-                        Connections { target: win; function onDarkPageChanged() { grain.requestPaint() } }
+
+                        PaperSheet {
+                            id: leftSheet
+                            objectName: "leftSheet"
+                            anchors.fill: parent
+                            visible: win.spread
+                            side: "left"
+                            pageSource: "qrc:/AgendaPage.qml"
+                            onTurn: backend.stepDay(delta)
+                        }
                     }
 
-                    // A shaded spine gives the page a bound, book-like edge.
+                    // The shadowed gutter between the two halves of the book.
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 18
+                        width: 14
+                        height: parent.height
+                        visible: win.spread
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: win.spineTop }
-                            GradientStop { position: 0.5; color: win.spineMid }
+                            GradientStop { position: 0.0; color: win.spineBottom }
+                            GradientStop { position: 0.5; color: win.spineTop }
                             GradientStop { position: 1.0; color: win.spineBottom }
                         }
                     }
-                    Rectangle {
-                        x: 18
-                        width: 1
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        color: win.spineLine
-                    }
 
                     Item {
-                        id: pageSurface
-                        anchors.fill: parent
-                        anchors.leftMargin: 30
-                        anchors.rightMargin: 16
-                        anchors.topMargin: 14
-                        anchors.bottomMargin: 16
-                        transform: Translate { id: flipShift; x: 0 }
+                        width: win.spread ? (parent.width - 14) / 2 : 0
+                        height: parent.height
+                        visible: win.spread
 
-                        Loader {
+                        PaperSheet {
+                            id: rightSheet
+                            objectName: "rightSheet"
                             anchors.fill: parent
-                            source: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
-                        }
-
-                        // Always on top, but mouse events reach the text fields
-                        // until drawing is switched on. Drawings belong to the
-                        // page they were made on and reload with it.
-                        DrawingCanvas {
-                            id: canvas
-                            objectName: "drawingCanvas"
-                            anchors.fill: parent
-                            z: 5
-                            drawMode: win.drawMode
-                            eraser: win.eraserMode
-                            penColor: win.penColor
-                            penWidth: win.penWidth
+                            side: "right"
+                            drawHere: true
+                            pageSource: "qrc:/NotesPage.qml"
+                            onTurn: backend.stepDay(delta)
                         }
                     }
+                }
 
-                    // Clicking the page edges turns the page, like a book.
-                    MouseArea {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 2
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 28
-                        z: 7
-                        enabled: !win.drawMode
-                        hoverEnabled: true
-                        onClicked: backend.stepDay(-1)
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 4
-                            color: win.darkPage ? "#f2eadb" : "#8a6a4a"
-                            opacity: parent.containsMouse ? 0.12 : 0
-                        }
-                        Label {
-                            anchors.centerIn: parent
-                            text: "‹"
-                            color: win.inkSoft
-                            font.pixelSize: 26
-                            opacity: parent.containsMouse ? 1 : 0.25
-                        }
+                Rectangle {
+                    id: banner
+                    visible: false
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 16
+                    z: 20
+                    width: Math.min(420, parent.width - 32)
+                    height: 48
+                    radius: Math.min(6, theme.radius)
+                    color: win.chrome
+                    border.color: theme.accent
+                    Label {
+                        id: bannerText
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        color: "#f5eee0"
                     }
-                    MouseArea {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 2
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        width: 28
-                        z: 7
-                        enabled: !win.drawMode
-                        hoverEnabled: true
-                        onClicked: backend.stepDay(1)
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 4
-                            color: win.darkPage ? "#f2eadb" : "#8a6a4a"
-                            opacity: parent.containsMouse ? 0.12 : 0
-                        }
-                        Label {
-                            anchors.centerIn: parent
-                            text: "›"
-                            color: win.inkSoft
-                            font.pixelSize: 26
-                            opacity: parent.containsMouse ? 1 : 0.25
-                        }
+                    Timer {
+                        id: bannerTimer
+                        interval: 5000
+                        onTriggered: banner.visible = false
                     }
+                }
 
-                    ParallelAnimation {
-                        id: flip
-                        NumberAnimation {
-                            target: pageSurface
-                            property: "opacity"
-                            from: 0.45
-                            to: 1
-                            duration: 240
-                            easing.type: Easing.OutQuad
-                        }
-                        NumberAnimation {
-                            target: flipShift
-                            property: "x"
-                            from: 14
-                            to: 0
-                            duration: 240
-                            easing.type: Easing.OutQuad
-                        }
-                    }
-
-                    Connections {
-                        target: backend
-                        function onPageChanged() { canvas.load() }
-                        function onDateChanged() { flip.start() }
-                        function onReminderTriggered(title) {
-                            bannerText.text = title
-                            banner.visible = true
-                            bannerTimer.restart()
-                        }
-                    }
-
-                    Rectangle {
-                        id: banner
-                        visible: false
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 16
-                        z: 10
-                        width: Math.min(420, parent.width - 32)
-                        height: 48
-                        radius: Math.min(6, theme.radius)
-                        color: win.chrome
-                        border.color: theme.accent
-                        Label {
-                            id: bannerText
-                            anchors.centerIn: parent
-                            width: parent.width - 20
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            color: "#f5eee0"
-                        }
-                        Timer {
-                            id: bannerTimer
-                            interval: 5000
-                            onTriggered: banner.visible = false
-                        }
+                Connections {
+                    target: backend
+                    function onReminderTriggered(title) {
+                        bannerText.text = title
+                        banner.visible = true
+                        bannerTimer.restart()
                     }
                 }
             }
