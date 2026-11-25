@@ -33,6 +33,7 @@ Item {
                 Layout.bottomMargin: 8
             }
             Label { text: qsTr("Ctrl+D — toggle drawing") }
+            Label { text: qsTr("Ctrl+E — toggle eraser") }
             Label { text: qsTr("Ctrl+Z / Ctrl+Shift+Z — undo / redo a stroke") }
             Label { text: qsTr("Ctrl+Left / Ctrl+Right — previous / next day") }
             Label { text: qsTr("Ctrl+T — today") }

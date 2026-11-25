@@ -2,6 +2,8 @@
 
 ![Ajanda penceresi](preview.png)
 
+Koyu sayfa: ![Koyu sayfa](preview-dark.png)
+
 Tarihlere göre ayrılan sayfaları olan, seçilen yazı stiliyle yazı yazabildiğiniz,
 sayfa üzerine çizim yapabildiğiniz ve zamanı gelince masaüstü bildirimi gösteren
 hatırlatıcılar ekleyebildiğiniz bir masaüstü ajandası. Omarchy temasını ve
@@ -13,7 +15,9 @@ dilini canlı takip eder.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası ayarlanır.
   Stil ve boyut sayfaya göre kaydedilir.
 - **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
-  (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi.
+  (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
+  `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem
+  geri gelir.
 - **Ekrandan sayfa değiştirme:** Üstteki `◀ ▶` düğmeleri, takvim simgesi `▦` veya
   tarih yazısıyla açılan aylık takvimden bir gün seçin; sayfanın sol/sağ kenarına
   tıklamak da önceki/sonraki güne geçer.
@@ -24,7 +28,9 @@ dilini canlı takip eder.
   tarafından üretilir, indirilen bir dosya yoktur.
 - **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
   aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
-  açıldığında korunur. Renk seçimi, geri al/yinele ve temizleme vardır.
+  açıldığında korunur. Kalem renklerinin yanındaki `▱` silgi çizginin sadece
+  üzerine gelen kısmını siler; geri al/yinele silinen kısmı da geri getirir.
+  Temizleme düğmesi tüm çizimleri kaldırır.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar
@@ -35,6 +41,7 @@ dilini canlı takip eder.
 | Tuş | İşlev |
 | --- | --- |
 | `Ctrl+D` | Çizim modunu aç/kapat |
+| `Ctrl+E` | Silgiyi aç/kapat |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Son çizgiyi geri al / yinele |
 | `Ctrl+←` / `Ctrl+→` | Önceki / sonraki gün |
 | `Ctrl+T` | Bugüne dön |

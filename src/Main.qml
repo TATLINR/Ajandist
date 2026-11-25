@@ -11,19 +11,30 @@ ApplicationWindow {
     minimumHeight: 600
     visible: true
     title: qsTr("Planner")
-    color: "#1b1813"
+    color: win.chrome
 
     Material.theme: Material.Dark
     Material.accent: theme.accent
     Material.roundedScale: theme.radius
 
-    // Warm paper and muted ink, so the page reads like a book rather than a
-    // flat dark panel. The Omarchy accent still drives the controls.
-    readonly property color paper: "#efe8da"
-    readonly property color ink: "#3a332a"
-    readonly property color inkSoft: "#847968"
-    readonly property color rule: "#d2c6b1"
-    readonly property color chrome: "#242017"
+    // Cream paper by default; the moon button switches this same page to a
+    // true dark sheet. The Omarchy accent still drives the controls.
+    property bool darkPage: false
+    property bool eraserMode: false
+    readonly property color paper: darkPage ? "#0b0b0c" : "#efe8da"
+    readonly property color ink: darkPage ? "#ece6da" : "#3a332a"
+    readonly property color inkSoft: darkPage ? "#9c9486" : "#847968"
+    readonly property color rule: darkPage ? "#36342f" : "#d2c6b1"
+    readonly property color chrome: darkPage ? "#000000" : "#242017"
+    readonly property color pageTop: darkPage ? "#171717" : "#f5eddf"
+    readonly property color pageMid: darkPage ? "#0d0d0e" : "#efe6d5"
+    readonly property color pageBottom: darkPage ? "#000000" : "#e6dbc6"
+    readonly property color pageBorder: darkPage ? "#303030" : "#c6b99f"
+    readonly property color spineTop: darkPage ? "#252525" : "#cbbeaa"
+    readonly property color spineMid: darkPage ? "#2f2f2f" : "#d8ccb7"
+    readonly property color spineBottom: darkPage ? "#1c1c1c" : "#c3b69f"
+    readonly property color spineLine: darkPage ? "#3a3a3a" : "#b9aa91"
+    readonly property string grainColor: darkPage ? "rgba(255,255,255,0.030)" : "rgba(120,100,70,0.035)"
     readonly property var pageTypes: ["agenda", "lines", "dots", "blank"]
     readonly property var styleIds: ["plain", "book", "hand", "mono"]
     readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Dots"), qsTr("Blank")]
@@ -48,6 +59,7 @@ ApplicationWindow {
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; onActivated: win.drawMode = !win.drawMode }
+    Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: win.eraserMode = !win.eraserMode }
     Shortcut { sequence: "Ctrl+Left"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(-1) }
     Shortcut { sequence: "Ctrl+Right"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(1) }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; onActivated: backend.goToday() }
@@ -146,6 +158,14 @@ ApplicationWindow {
                             ToolTip.text: qsTr("Draw")
                         }
                         ToolButton {
+                            text: win.darkPage ? "☀" : "☾"
+                            checkable: true
+                            checked: win.darkPage
+                            onClicked: win.darkPage = checked
+                            ToolTip.visible: hovered
+                            ToolTip.text: win.darkPage ? qsTr("Cream page") : qsTr("Dark page")
+                        }
+                        ToolButton {
                             text: "♟"
                             onClicked: reminderDrawer.open()
                             ToolTip.visible: hovered
@@ -185,10 +205,14 @@ ApplicationWindow {
                             onValueModified: backend.setFontSize(value)
                         }
                         Item { Layout.fillWidth: true }
-                        Label { text: qsTr("Pen"); visible: win.drawMode; color: "#e6ddcc" }
+                        Label {
+                            text: win.eraserMode ? qsTr("Eraser") : qsTr("Pen")
+                            visible: win.drawMode
+                            color: "#e6ddcc"
+                        }
                         Repeater {
                             model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                            visible: win.drawMode
+                            visible: win.drawMode && !win.eraserMode
                             delegate: Rectangle {
                                 width: 20
                                 height: 20
@@ -198,9 +222,21 @@ ApplicationWindow {
                                 border.color: "#f2eadb"
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: win.penColor = modelData
+                                    onClicked: {
+                                        win.penColor = modelData
+                                        win.eraserMode = false
+                                    }
                                 }
                             }
+                        }
+                        ToolButton {
+                            text: "▱"
+                            checkable: true
+                            checked: win.eraserMode
+                            visible: win.drawMode
+                            onClicked: win.eraserMode = checked
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Eraser")
                         }
                         ToolButton { text: "↶"; visible: win.drawMode; onClicked: canvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
                         ToolButton { text: "↷"; visible: win.drawMode; onClicked: canvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
@@ -230,21 +266,22 @@ ApplicationWindow {
                     anchors.margins: 12
                     z: 1
                     radius: Math.min(3, theme.radius)
-                    border.color: "#c6b99f"
+                    border.color: win.pageBorder
                     border.width: 1
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: "#f5eddf" }
-                        GradientStop { position: 0.55; color: "#efe6d5" }
-                        GradientStop { position: 1.0; color: "#e6dbc6" }
+                        GradientStop { position: 0.0; color: win.pageTop }
+                        GradientStop { position: 0.55; color: win.pageMid }
+                        GradientStop { position: 1.0; color: win.pageBottom }
                     }
 
                     // Faint paper grain, fixed in place so it never shimmers.
                     Canvas {
+                        id: grain
                         anchors.fill: parent
                         onPaint: {
                             const ctx = getContext("2d")
                             ctx.clearRect(0, 0, width, height)
-                            ctx.fillStyle = "rgba(120, 100, 70, 0.035)"
+                            ctx.fillStyle = win.grainColor
                             let seed = 7
                             for (let i = 0; i < 900; ++i) {
                                 seed = (seed * 1103515245 + 12345) & 0x7fffffff
@@ -257,6 +294,7 @@ ApplicationWindow {
                         Component.onCompleted: requestPaint()
                         onWidthChanged: requestPaint()
                         onHeightChanged: requestPaint()
+                        Connections { target: win; function onDarkPageChanged() { grain.requestPaint() } }
                     }
 
                     // A shaded spine gives the page a bound, book-like edge.
@@ -266,9 +304,9 @@ ApplicationWindow {
                         anchors.bottom: parent.bottom
                         width: 18
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#cbbeaa" }
-                            GradientStop { position: 0.5; color: "#d8ccb7" }
-                            GradientStop { position: 1.0; color: "#c3b69f" }
+                            GradientStop { position: 0.0; color: win.spineTop }
+                            GradientStop { position: 0.5; color: win.spineMid }
+                            GradientStop { position: 1.0; color: win.spineBottom }
                         }
                     }
                     Rectangle {
@@ -276,7 +314,7 @@ ApplicationWindow {
                         width: 1
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        color: "#b9aa91"
+                        color: win.spineLine
                     }
 
                     Item {
@@ -302,6 +340,7 @@ ApplicationWindow {
                             anchors.fill: parent
                             z: 5
                             drawMode: win.drawMode
+                            eraser: win.eraserMode
                             penColor: win.penColor
                             penWidth: win.penWidth
                         }
@@ -321,7 +360,7 @@ ApplicationWindow {
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: "#8a6a4a"
+                            color: win.darkPage ? "#f2eadb" : "#8a6a4a"
                             opacity: parent.containsMouse ? 0.12 : 0
                         }
                         Label {
@@ -345,7 +384,7 @@ ApplicationWindow {
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: "#8a6a4a"
+                            color: win.darkPage ? "#f2eadb" : "#8a6a4a"
                             opacity: parent.containsMouse ? 0.12 : 0
                         }
                         Label {
