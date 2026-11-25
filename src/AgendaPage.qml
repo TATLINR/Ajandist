@@ -19,14 +19,14 @@ Item {
 
             delegate: Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 42
+                Layout.preferredHeight: win.compact ? 34 : 42
 
                 RowLayout {
                     anchors.fill: parent
                     spacing: 8
 
                     Label {
-                        Layout.preferredWidth: 54
+                        Layout.preferredWidth: win.compact ? 44 : 54
                         text: String(8 + index).padStart(2, "0") + ":00"
                         color: win.inkSoft
                         font.family: "Noto Serif, Liberation Serif"

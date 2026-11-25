@@ -27,7 +27,7 @@ Item {
     Rectangle {
         id: paper
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: win.compact ? 6 : 12
         z: 1
         radius: Math.min(3, theme.radius)
         border.color: win.pageBorder
@@ -108,10 +108,12 @@ Item {
         Item {
             id: pageSurface
             anchors.fill: parent
-            anchors.leftMargin: sheet.side === "left" ? 16 : 30
-            anchors.rightMargin: sheet.side === "left" ? 30 : 16
-            anchors.topMargin: 14
-            anchors.bottomMargin: 16
+            anchors.leftMargin: win.compact ? (sheet.side === "left" ? 10 : 22)
+                                            : (sheet.side === "left" ? 16 : 30)
+            anchors.rightMargin: win.compact ? (sheet.side === "left" ? 22 : 10)
+                                             : (sheet.side === "left" ? 30 : 16)
+            anchors.topMargin: win.compact ? 8 : 14
+            anchors.bottomMargin: win.compact ? 8 : 16
             transform: Translate { id: flipShift; x: 0 }
 
             Loader {

@@ -7,8 +7,8 @@ ApplicationWindow {
     id: win
     width: 1120
     height: 780
-    minimumWidth: 820
-    minimumHeight: 600
+    minimumWidth: 560
+    minimumHeight: 460
     visible: true
     title: qsTr("Planner")
     color: win.chrome
@@ -49,6 +49,7 @@ ApplicationWindow {
     // A wide window opens the book: schedule on the left, notes on the right.
     // A narrow window keeps the familiar single sheet and its page selector.
     readonly property bool spread: width >= 1400
+    readonly property bool compact: width < 900
     property QtObject activeCanvas: spread ? rightSheet.canvas : singleSheet.canvas
 
     // The chosen writing style follows every page, including new ones.
@@ -58,6 +59,51 @@ ApplicationWindow {
                             : "Noto Sans, Liberation Sans"
     property bool textItalic: backend.fontStyle === "hand"
     property int textSize: backend.fontSize
+
+    // Drawing controls are shared by the roomy toolbar and the compact one,
+    // so split-screen users get the same tools on their own row.
+    Component {
+        id: drawTools
+        RowLayout {
+            spacing: win.compact ? 5 : 10
+            Label {
+                text: win.eraserMode ? qsTr("Eraser") : qsTr("Pen")
+                visible: win.drawMode
+                color: "#e6ddcc"
+            }
+            Repeater {
+                model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
+                visible: win.drawMode && !win.eraserMode
+                delegate: Rectangle {
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: modelData
+                    border.width: win.penColor === modelData ? 2 : 0
+                    border.color: "#f2eadb"
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            win.penColor = modelData
+                            win.eraserMode = false
+                        }
+                    }
+                }
+            }
+            ToolButton {
+                text: "▱"
+                checkable: true
+                checked: win.eraserMode
+                visible: win.drawMode
+                onClicked: win.eraserMode = checked
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Eraser")
+            }
+            ToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
+            ToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
+            ToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
+        }
+    }
 
     // F1 and Ctrl-based keys keep the space bar and plain letters available
     // for writing, which is the whole point of a planner.
@@ -85,7 +131,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 96
+                Layout.preferredHeight: win.compact ? 138 : 96
                 color: win.chrome
 
                 Column {
@@ -93,8 +139,8 @@ ApplicationWindow {
 
                     RowLayout {
                         width: parent.width
-                        height: 48
-                        spacing: 4
+                        height: win.compact ? 44 : 48
+                        spacing: win.compact ? 2 : 4
                         anchors.margins: 6
 
                         ToolButton {
@@ -137,7 +183,7 @@ ApplicationWindow {
                                 color: "#f2eadb"
                                 font.family: "Noto Serif, Liberation Serif"
                                 font.bold: true
-                                font.pixelSize: 17
+                                font.pixelSize: win.compact ? 14 : 17
                                 elide: Text.ElideRight
                             }
                         }
@@ -186,67 +232,45 @@ ApplicationWindow {
 
                     RowLayout {
                         width: parent.width
-                        height: 48
-                        spacing: 10
+                        height: win.compact ? 44 : 48
+                        spacing: win.compact ? 6 : 10
                         anchors.margins: 6
 
-                        Label { text: qsTr("Page"); visible: !win.spread; color: "#e6ddcc" }
+                        Label { text: qsTr("Page"); visible: !win.spread && !win.compact; color: "#e6ddcc" }
                         ComboBox {
                             model: win.pageTypeNames
                             visible: !win.spread
+                            Layout.preferredWidth: win.compact ? 96 : -1
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
                             onActivated: backend.setPageType(win.pageTypes[index])
                         }
-                        Label { text: qsTr("Style"); color: "#e6ddcc" }
+                        Label { text: qsTr("Style"); visible: !win.compact; color: "#e6ddcc" }
                         ComboBox {
                             model: win.styleNames
+                            Layout.preferredWidth: win.compact ? 96 : -1
                             currentIndex: win.styleIds.indexOf(backend.fontStyle)
                             onActivated: backend.setFontStyle(win.styleIds[index])
                         }
-                        Label { text: qsTr("Size"); color: "#e6ddcc" }
+                        Label { text: qsTr("Size"); visible: !win.compact; color: "#e6ddcc" }
                         SpinBox {
                             from: 11
                             to: 24
+                            Layout.preferredWidth: win.compact ? 90 : -1
                             value: backend.fontSize
                             onValueModified: backend.setFontSize(value)
                         }
                         Item { Layout.fillWidth: true }
-                        Label {
-                            text: win.eraserMode ? qsTr("Eraser") : qsTr("Pen")
-                            visible: win.drawMode
-                            color: "#e6ddcc"
-                        }
-                        Repeater {
-                            model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                            visible: win.drawMode && !win.eraserMode
-                            delegate: Rectangle {
-                                width: 20
-                                height: 20
-                                radius: 10
-                                color: modelData
-                                border.width: win.penColor === modelData ? 2 : 0
-                                border.color: "#f2eadb"
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: {
-                                        win.penColor = modelData
-                                        win.eraserMode = false
-                                    }
-                                }
-                            }
-                        }
-                        ToolButton {
-                            text: "▱"
-                            checkable: true
-                            checked: win.eraserMode
-                            visible: win.drawMode
-                            onClicked: win.eraserMode = checked
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Eraser")
-                        }
-                        ToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
-                        ToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
-                        ToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
+                        Loader { Layout.fillWidth: true; sourceComponent: win.compact ? null : drawTools }
+                    }
+
+                    // A split screen gets its own row for the drawing tools.
+                    RowLayout {
+                        width: parent.width
+                        height: 44
+                        visible: win.compact
+                        spacing: 5
+                        anchors.margins: 6
+                        Loader { Layout.fillWidth: true; sourceComponent: win.compact ? drawTools : null }
                     }
                 }
             }
@@ -271,7 +295,7 @@ ApplicationWindow {
                             side: "single"
                             drawHere: true
                             pageSource: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
-                            onTurn: backend.stepDay(delta)
+                            onTurn: function(delta) { backend.stepDay(delta) }
                         }
 
                         PaperSheet {
@@ -281,7 +305,7 @@ ApplicationWindow {
                             visible: win.spread
                             side: "left"
                             pageSource: "qrc:/AgendaPage.qml"
-                            onTurn: backend.stepDay(delta)
+                            onTurn: function(delta) { backend.stepDay(delta) }
                         }
                     }
 
@@ -309,7 +333,7 @@ ApplicationWindow {
                             side: "right"
                             drawHere: true
                             pageSource: "qrc:/NotesPage.qml"
-                            onTurn: backend.stepDay(delta)
+                            onTurn: function(delta) { backend.stepDay(delta) }
                         }
                     }
                 }
@@ -353,7 +377,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 30
+                Layout.preferredHeight: win.compact ? 26 : 30
                 color: win.chrome
                 Label {
                     anchors.left: parent.left
@@ -383,5 +407,13 @@ ApplicationWindow {
         }
     }
 
-    Component.onCompleted: backend.playPageSound()
+    Component.onCompleted: {
+        // A split-screen window may start in half a monitor; never open larger
+        // than the screen it is placed on.
+        if (width > Screen.width - 32)
+            width = Screen.width - 32
+        if (height > Screen.height - 32)
+            height = Screen.height - 32
+        backend.playPageSound()
+    }
 }
