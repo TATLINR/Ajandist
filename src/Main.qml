@@ -45,6 +45,7 @@ ApplicationWindow {
     property QtObject calendar: datePicker
     property string penColor: "#8a6a4a"
     property int penWidth: 3
+    property int eraserWidth: 16
 
     // A wide window opens the book: schedule on the left, notes on the right.
     // A narrow window keeps the familiar single sheet and its page selector.
@@ -98,6 +99,29 @@ ApplicationWindow {
                 onClicked: win.eraserMode = checked
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Eraser")
+            }
+            Label { text: "✎"; visible: win.drawMode; color: "#e6ddcc"; font.pixelSize: 14 }
+            SpinBox {
+                visible: win.drawMode
+                from: 1
+                to: 24
+                value: win.penWidth
+                Layout.preferredWidth: win.compact ? 56 : 74
+                onValueModified: win.penWidth = value
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Pen size")
+            }
+            Label { text: "▱"; visible: win.drawMode; color: "#e6ddcc"; font.pixelSize: 14 }
+            SpinBox {
+                visible: win.drawMode
+                from: 6
+                to: 48
+                stepSize: 2
+                value: win.eraserWidth
+                Layout.preferredWidth: win.compact ? 56 : 74
+                onValueModified: win.eraserWidth = value
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Eraser size")
             }
             ToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
             ToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }

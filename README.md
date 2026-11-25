@@ -40,7 +40,8 @@ dilini canlı takip eder.
   aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
   açıldığında korunur. Kalem renklerinin yanındaki `▱` silgi çizginin sadece
   üzerine gelen kısmını siler; geri al/yinele silinen kısmı da geri getirir.
-  Temizleme düğmesi tüm çizimleri kaldırır.
+  Kalem (`✎`, 1–24) ve silgi (`▱`, 6–48) boyutu üst çubuktaki sayı alanlarıyla
+  büyütülüp küçültülür. Temizleme düğmesi tüm çizimleri kaldırır.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar

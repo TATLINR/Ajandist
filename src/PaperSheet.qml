@@ -133,6 +133,7 @@ Item {
                 eraser: win.eraserMode
                 penColor: win.penColor
                 penWidth: win.penWidth
+                eraserWidth: win.eraserWidth
             }
         }
 
