@@ -50,7 +50,7 @@ Popup {
 
         RowLayout {
             Layout.fillWidth: true
-            ToolButton { text: "◀"; onClicked: picker.shiftMonth(-1) }
+            SmallToolButton { text: "◀"; onClicked: picker.shiftMonth(-1) }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
@@ -60,7 +60,7 @@ Popup {
                 font.pixelSize: 16
                 font.bold: true
             }
-            ToolButton { text: "▶"; onClicked: picker.shiftMonth(1) }
+            SmallToolButton { text: "▶"; onClicked: picker.shiftMonth(1) }
         }
 
         Row {
@@ -121,6 +121,9 @@ Popup {
             spacing: 8
             Button {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                font.pixelSize: 12
+                padding: 4
                 text: qsTr("Today")
                 onClicked: {
                     backend.goToday()
@@ -129,6 +132,9 @@ Popup {
             }
             Button {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                font.pixelSize: 12
+                padding: 4
                 text: qsTr("Close")
                 onClicked: picker.close()
             }

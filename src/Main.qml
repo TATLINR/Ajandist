@@ -68,59 +68,31 @@ ApplicationWindow {
     Component {
         id: drawTools
         RowLayout {
-            spacing: win.compact ? 5 : 10
+            spacing: win.compact ? 4 : 6
             Label {
                 text: win.eraserMode ? qsTr("Eraser") : qsTr("Pen")
                 visible: win.drawMode
                 color: "#e6ddcc"
+                font.pixelSize: 12
             }
-            // The colours stay hidden until the pen itself is clicked.
+            // No colour dot is left on screen: the pen popup opens from the ✎
+            // button in the top row and closes as soon as a colour is picked.
             Rectangle {
-                objectName: "penColorDot"
                 visible: win.drawMode
-                width: 20
-                height: 20
-                radius: 10
-                color: win.penColor
-                border.width: win.penPaletteOpen ? 2 : 1
-                border.color: win.penPaletteOpen ? theme.accent : "#f2eadb"
-                ToolTip.visible: penDotMouse.containsMouse
-                ToolTip.text: qsTr("Pen colour")
+                width: Math.min(10, 4 + win.penWidth / 3)
+                height: width
+                radius: width / 2
+                color: "#e6ddcc"
+                opacity: 0.85
+                ToolTip.visible: penSizeDotMouse.containsMouse
+                ToolTip.text: qsTr("Pen size")
                 MouseArea {
-                    id: penDotMouse
+                    id: penSizeDotMouse
                     anchors.fill: parent
                     hoverEnabled: true
-                    onClicked: win.penPaletteOpen = !win.penPaletteOpen
                 }
             }
-            Repeater {
-                model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                visible: win.drawMode && win.penPaletteOpen && !win.eraserMode
-                delegate: Rectangle {
-                    width: 20
-                    height: 20
-                    radius: 10
-                    color: modelData
-                    border.width: win.penColor === modelData ? 2 : 0
-                    border.color: "#f2eadb"
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            win.penColor = modelData
-                            win.eraserMode = false
-                            win.penPaletteOpen = false
-                        }
-                    }
-                }
-            }
-            ToolButton {
-                text: "×"
-                visible: win.drawMode && win.penPaletteOpen && !win.eraserMode
-                onClicked: win.penPaletteOpen = false
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Close")
-            }
-            ToolButton {
+            SmallToolButton {
                 text: "▱"
                 checkable: true
                 checked: win.eraserMode
@@ -133,32 +105,59 @@ ApplicationWindow {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Eraser")
             }
-            Label { text: "✎"; visible: win.drawMode; color: "#e6ddcc"; font.pixelSize: 14 }
-            SpinBox {
+            SmallSpinBox {
                 visible: win.drawMode
                 from: 1
                 to: 24
                 value: win.penWidth
-                Layout.preferredWidth: win.compact ? 56 : 74
+                Layout.preferredWidth: win.compact ? 52 : 60
                 onValueModified: win.penWidth = value
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Pen size")
             }
-            Label { text: "▱"; visible: win.drawMode; color: "#e6ddcc"; font.pixelSize: 14 }
-            SpinBox {
+            Label {
+                visible: win.drawMode
+                text: "•—•"
+                color: "#a99e8b"
+                font.pixelSize: 10
+                ToolTip.visible: sizeScaleMouse.containsMouse
+                ToolTip.text: qsTr("Small / large")
+                MouseArea {
+                    id: sizeScaleMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                }
+            }
+            SmallSpinBox {
                 visible: win.drawMode
                 from: 6
                 to: 48
                 stepSize: 2
                 value: win.eraserWidth
-                Layout.preferredWidth: win.compact ? 56 : 74
+                Layout.preferredWidth: win.compact ? 52 : 60
                 onValueModified: win.eraserWidth = value
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Eraser size")
             }
-            ToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
-            ToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
-            ToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
+            Rectangle {
+                visible: win.drawMode
+                width: Math.min(12, 6 + win.eraserWidth / 6)
+                height: width
+                radius: 2
+                color: "transparent"
+                border.color: "#e6ddcc"
+                border.width: 1
+                ToolTip.visible: eraserSizeDotMouse.containsMouse
+                ToolTip.text: qsTr("Eraser size")
+                MouseArea {
+                    id: eraserSizeDotMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                }
+            }
+            SmallToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
+            SmallToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
+            SmallToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
         }
     }
 
@@ -188,7 +187,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: win.compact ? 138 : 96
+                Layout.preferredHeight: win.compact ? 126 : 88
                 color: win.chrome
 
                 Column {
@@ -196,27 +195,27 @@ ApplicationWindow {
 
                     RowLayout {
                         width: parent.width
-                        height: win.compact ? 44 : 48
+                        height: 40
                         spacing: win.compact ? 2 : 4
                         anchors.margins: 6
 
-                        ToolButton {
+                        SmallToolButton {
                             text: "◀"
                             onClicked: backend.stepDay(-1)
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Previous day")
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: qsTr("Today")
                             onClicked: backend.goToday()
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: "▶"
                             onClicked: backend.stepDay(1)
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Next day")
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: "▦"
                             onClicked: datePicker.openFor(backend.date)
                             ToolTip.visible: hovered
@@ -240,12 +239,12 @@ ApplicationWindow {
                                 color: "#f2eadb"
                                 font.family: "Noto Serif, Liberation Serif"
                                 font.bold: true
-                                font.pixelSize: win.compact ? 14 : 17
+                                font.pixelSize: win.compact ? 13 : 15
                                 elide: Text.ElideRight
                             }
                         }
 
-                        ToolButton {
+                        SmallToolButton {
                             text: "♪"
                             checkable: true
                             checked: backend.soundEnabled
@@ -257,18 +256,24 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Sound")
                         }
-                        ToolButton {
+                        SmallToolButton {
+                            id: penToolButton
+                            objectName: "penToolButton"
                             text: "✎"
                             checkable: true
                             checked: win.drawMode
                             onClicked: {
                                 win.drawMode = checked
                                 win.penPaletteOpen = checked
+                                if (checked)
+                                    penColorPalette.open()
+                                else
+                                    penColorPalette.close()
                             }
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Draw")
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: win.darkPage ? "☀" : "☾"
                             checkable: true
                             checked: win.darkPage
@@ -276,13 +281,13 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: win.darkPage ? qsTr("Cream page") : qsTr("Dark page")
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: "♟"
                             onClicked: reminderDrawer.open()
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Reminders")
                         }
-                        ToolButton {
+                        SmallToolButton {
                             text: "?"
                             onClicked: win.helpVisible = true
                             ToolTip.visible: hovered
@@ -292,37 +297,59 @@ ApplicationWindow {
 
                     RowLayout {
                         width: parent.width
-                        height: win.compact ? 44 : 48
-                        spacing: win.compact ? 6 : 10
+                        height: win.compact ? 42 : 44
+                        spacing: win.compact ? 4 : 7
                         anchors.margins: 6
 
-                        Label { text: qsTr("Page"); visible: !win.spread && !win.compact; color: "#e6ddcc" }
-                        ComboBox {
+                        Label {
+                            text: qsTr("Page")
+                            visible: !win.spread && !win.compact
+                            color: "#e6ddcc"
+                            font.pixelSize: 12
+                        }
+                        SmallComboBox {
                             model: win.pageTypeNames
                             visible: !win.spread
-                            Layout.preferredWidth: win.compact ? 96 : -1
+                            Layout.preferredWidth: win.compact ? 88 : 118
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
                             onActivated: backend.setPageType(win.pageTypes[index])
                         }
-                        ToolButton {
-                            id: textColorButton
-                            text: qsTr("Colors")
-                            onClicked: textColorPalette.open()
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Text colour")
+
+                        // The colour button lives under the writing heading.
+                        ColumnLayout {
+                            spacing: 0
+                            Layout.preferredWidth: 64
+                            Label {
+                                objectName: "styleHeading"
+                                text: qsTr("Style")
+                                color: "#e6ddcc"
+                                font.pixelSize: 11
+                            }
+                            SmallToolButton {
+                                id: textColorButton
+                                objectName: "textColorButton"
+                                text: qsTr("Colors")
+                                onClicked: textColorPalette.open()
+                                ToolTip.visible: hovered
+                                ToolTip.text: qsTr("Text colour")
+                            }
                         }
-                        Label { text: qsTr("Style"); visible: !win.compact; color: "#e6ddcc" }
-                        ComboBox {
+                        SmallComboBox {
                             model: win.styleNames
-                            Layout.preferredWidth: win.compact ? 96 : -1
+                            Layout.preferredWidth: win.compact ? 88 : 118
                             currentIndex: win.styleIds.indexOf(backend.fontStyle)
                             onActivated: backend.setFontStyle(win.styleIds[index])
                         }
-                        Label { text: qsTr("Size"); visible: !win.compact; color: "#e6ddcc" }
-                        SpinBox {
+                        Label {
+                            text: qsTr("Size")
+                            visible: !win.compact
+                            color: "#e6ddcc"
+                            font.pixelSize: 12
+                        }
+                        SmallSpinBox {
                             from: 11
                             to: 24
-                            Layout.preferredWidth: win.compact ? 90 : -1
+                            Layout.preferredWidth: win.compact ? 70 : 76
                             value: backend.fontSize
                             onValueModified: backend.setFontSize(value)
                         }
@@ -333,9 +360,9 @@ ApplicationWindow {
                     // A split screen gets its own row for the drawing tools.
                     RowLayout {
                         width: parent.width
-                        height: 44
+                        height: 40
                         visible: win.compact
-                        spacing: 5
+                        spacing: 4
                         anchors.margins: 6
                         Loader { Layout.fillWidth: true; sourceComponent: win.compact ? drawTools : null }
                     }
@@ -473,13 +500,59 @@ ApplicationWindow {
             z: 50
         }
 
-        // Opens right under the page-type row, as a small "Renkler" palette.
+        // Pen colours appear only while the ✎ button is pressed. Nothing
+        // coloured stays on the toolbar once a colour has been picked.
+        Popup {
+            id: penColorPalette
+            objectName: "penColorPalette"
+            width: 104
+            height: 34
+            padding: 6
+            modal: false
+            focus: false
+            onOpened: {
+                const p = penToolButton.mapToItem(win.contentItem, 0, penToolButton.height)
+                x = Math.min(p.x, win.width - width - 8)
+                y = p.y + 4
+            }
+            onClosed: win.penPaletteOpen = false
+            background: Rectangle {
+                color: win.chrome
+                border.color: theme.accent
+                radius: Math.min(6, theme.radius)
+            }
+            contentItem: Row {
+                spacing: 5
+                Repeater {
+                    model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
+                    delegate: Rectangle {
+                        objectName: "penColorSwatch"
+                        width: 16
+                        height: 16
+                        radius: 8
+                        color: modelData
+                        border.width: win.penColor === modelData ? 2 : 0
+                        border.color: theme.accent
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                win.penColor = modelData
+                                win.eraserMode = false
+                                penColorPalette.close()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Opens right under the writing heading, as a small "Renkler" palette.
         Popup {
             id: textColorPalette
             objectName: "textColorPalette"
-            width: 218
-            height: 44
-            padding: 8
+            width: 148
+            height: 38
+            padding: 6
             modal: false
             focus: false
             onOpened: {
@@ -493,13 +566,13 @@ ApplicationWindow {
                 radius: Math.min(6, theme.radius)
             }
             contentItem: Row {
-                spacing: 6
+                spacing: 4
                 Repeater {
                     model: ["", "#3a332a", "#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
                     delegate: Rectangle {
-                        width: 24
-                        height: 24
-                        radius: 12
+                        width: 18
+                        height: 18
+                        radius: 9
                         color: modelData === "" ? win.ink : modelData
                         border.width: backend.textColor === modelData ? 2 : 0
                         border.color: theme.accent
@@ -517,6 +590,13 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+    }
+
+    onDrawModeChanged: {
+        if (!drawMode) {
+            penPaletteOpen = false
+            penColorPalette.close()
         }
     }
 

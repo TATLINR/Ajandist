@@ -22,7 +22,7 @@ Drawer {
                 font.bold: true
                 Layout.fillWidth: true
             }
-            ToolButton { text: "✕"; onClicked: drawer.close() }
+            SmallToolButton { text: "✕"; onClicked: drawer.close() }
         }
 
         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#4a4132" }
@@ -49,6 +49,9 @@ Drawer {
         }
         Button {
             Layout.fillWidth: true
+            Layout.preferredHeight: 30
+            font.pixelSize: 12
+            padding: 4
             text: qsTr("Add reminder")
             onClicked: {
                 if (backend.addReminder(titleField.text, dateField.text + " " + timeField.text))
@@ -99,7 +102,7 @@ Drawer {
                                 color: modelData.fired ? "#8f8576" : "#f0e8da"
                                 elide: Text.ElideRight
                             }
-                            ToolButton {
+                            SmallToolButton {
                                 text: "✕"
                                 onClicked: backend.removeReminder(modelData.id)
                             }
