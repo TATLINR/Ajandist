@@ -12,8 +12,8 @@ Sound::Sound(const QString &cacheDirectory, QObject *parent) : QObject(parent) {
     const QString directory = cacheDirectory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
                                                        : cacheDirectory;
     QDir().mkpath(directory);
-    // A new name makes existing machines regenerate the gentler sound.
-    m_file = directory + "/soft-page-v3.wav";
+    // A new name makes existing machines regenerate the book-like sound.
+    m_file = directory + "/soft-page-v4.wav";
 
     const QByteArray wav = pageFlipWav();
     QFile file(m_file);
@@ -25,7 +25,7 @@ Sound::Sound(const QString &cacheDirectory, QObject *parent) : QObject(parent) {
         }
     }
     m_effect.setSource(QUrl::fromLocalFile(m_file));
-    m_effect.setVolume(0.35);
+    m_effect.setVolume(0.5);
 }
 
 void Sound::play() {
@@ -35,40 +35,42 @@ void Sound::play() {
     m_effect.play();
 }
 
-// A very quiet paper breath followed by two soft, warm notes (like a gentle
-// marimba). No hiss, no sharp attack; it only marks the turn of a page.
+// A soft book page turn: a low-passed paper rustle, a second brush as the
+// corner lifts, a faint cover thump at the start and a quiet close at the end.
+// No musical notes, no hiss.
 QByteArray Sound::pageFlipWav() {
     constexpr int rate = 22050;
-    constexpr int samples = 12128; // 550 ms
+    constexpr int samples = 9261; // 420 ms
 
     QByteArray pcm;
     QDataStream stream(&pcm, QIODevice::WriteOnly);
     stream.setByteOrder(QDataStream::LittleEndian);
 
-    auto note = [](double seconds, double frequency, double delay) {
-        if (seconds < delay)
+    auto thump = [](double t, double start, double frequency, double strength) {
+        if (t < start)
             return 0.0;
-        const double t = seconds - delay;
-        const double attack = 1.0 - std::exp(-t * 90.0);
-        const double decay = std::exp(-t * 5.2);
-        const double angle = 2.0 * M_PI * frequency * t;
-        const double body = std::sin(angle) + 0.28 * std::sin(2.0 * angle) + 0.10 * std::sin(3.0 * angle);
-        return attack * decay * body * 0.22;
+        return std::exp(-(t - start) * 26.0) * std::sin(2.0 * M_PI * frequency * (t - start)) * strength;
     };
 
     quint32 seed = 0x9e3779b9u;
-    double lowPass = 0.0;
+    double lowPass = 0.0, softPass = 0.0;
     for (int i = 0; i < samples; ++i) {
+        const double t = double(i) / samples;
         const double seconds = double(i) / rate;
+
         seed = seed * 1664525u + 1013904223u;
         const double noise = double(seed >> 8) / double(0xffffff) * 2.0 - 1.0;
-        lowPass = 0.96 * lowPass + 0.04 * noise;
-        const double breath = lowPass * 0.09 * std::pow(std::sin(M_PI * qMin(1.0, seconds / 0.26)), 2.0);
+        lowPass = 0.86 * lowPass + 0.14 * noise;
+        softPass = 0.96 * softPass + 0.04 * noise;
 
-        const double value = qBound(-1.0,
-                                    breath + note(seconds, 523.25, 0.03) + note(seconds, 783.99, 0.13),
-                                    1.0);
-        stream << qint16(value * 9000.0);
+        const double mainRustle = lowPass * 0.42 * std::pow(std::sin(M_PI * t), 1.8);
+        const double corner = std::exp(-std::pow((t - 0.62) * 9.0, 2.0)) * softPass * 0.20;
+        const double fibers = noise * 0.025 * std::pow(std::sin(M_PI * t), 2.0);
+        const double cover = thump(seconds, 0.0, 125.0, 0.10);
+        const double close = thump(seconds, 0.30, 95.0, 0.05);
+
+        const double value = qBound(-1.0, mainRustle + corner + fibers + cover + close, 1.0);
+        stream << qint16(value * 13000.0);
     }
 
     QByteArray wav;
