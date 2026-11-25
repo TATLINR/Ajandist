@@ -17,9 +17,9 @@ dilini canlı takip eder.
 - **Ekrandan sayfa değiştirme:** Üstteki `◀ ▶` düğmeleri, takvim simgesi `▦` veya
   tarih yazısıyla açılan aylık takvimden bir gün seçin; sayfanın sol/sağ kenarına
   tıklamak da önceki/sonraki güne geçer.
-- **Sayfa sesi:** Gün değiştirildiğinde gerçek bir kitap sayfası çevirme sesi
-  çalınır: yumuşak kağıt hışırtısı, köşe kalkışı ve hafif bir kapak vuruşu.
-  Müzikal nota veya keskin hışırtı yoktur.
+- **Sayfa sesi:** Gün değiştirildiğinde çok yumuşak bir kitap sayfası çevirme
+  sesi çalınır: geniş, alçak bir kağıt fırçası ve çok hafif bir köşe kalkışı.
+  Müzikal nota, keskin hışırtı veya belirgin vuruş yoktur.
   Sessize almak için üst çubuktaki `♪` düğmesine basın. Ses dosyası uygulama
   tarafından üretilir, indirilen bir dosya yoktur.
 - **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
