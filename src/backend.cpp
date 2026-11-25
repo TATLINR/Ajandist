@@ -309,7 +309,7 @@ void Backend::load() {
 void Backend::loadPage() {
     const QJsonObject page = m_pages.value(date()).toObject();
     m_pageType = page.value("type").toString("agenda");
-    m_fontStyle = page.value("style").toString("plain");
+    m_fontStyle = page.value("style").toString("book");
     m_fontSize = page.value("size").toInt(15);
     if (m_fontSize < 11 || m_fontSize > 24)
         m_fontSize = 15;

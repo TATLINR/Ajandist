@@ -87,7 +87,7 @@ private:
     QJsonObject m_pages;
     QVariantList m_reminders;
     QString m_pageType = "agenda";
-    QString m_fontStyle = "plain";
+    QString m_fontStyle = "book";
     int m_fontSize = 15;
     QString m_pageText;
     QStringList m_slots;

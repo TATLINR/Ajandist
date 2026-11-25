@@ -12,9 +12,14 @@ dilini canlı takip eder.
 - **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Noktalı, Boş.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası ayarlanır.
   Stil ve boyut sayfaya göre kaydedilir.
-- **Sayfa sesi:** Gün değiştirildiğinde kısa bir sayfa çevirme sesi çalınır. Sessize
-  almak için üst çubuktaki `♪` düğmesine basın. Ses dosyası uygulama tarafından
-  üretilir, indirilen bir dosya yoktur.
+- **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
+  (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi.
+- **Ekrandan sayfa değiştirme:** Üstteki `◀ ▶` düğmeleri, takvim simgesi `▦` veya
+  tarih yazısıyla açılan aylık takvimden bir gün seçin; sayfanın sol/sağ kenarına
+  tıklamak da önceki/sonraki güne geçer.
+- **Sayfa sesi:** Gün değiştirildiğinde yumuşak, kitap sayfası çevirme sesi çalınır.
+  Sessize almak için üst çubuktaki `♪` düğmesine basın. Ses dosyası uygulama
+  tarafından üretilir, indirilen bir dosya yoktur.
 - **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
   aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
   açıldığında korunur. Renk seçimi, geri al/yinele ve temizleme vardır.

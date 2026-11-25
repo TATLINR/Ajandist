@@ -11,12 +11,19 @@ ApplicationWindow {
     minimumHeight: 600
     visible: true
     title: qsTr("Planner")
-    color: "#101014"
+    color: "#1b1813"
 
     Material.theme: Material.Dark
     Material.accent: theme.accent
     Material.roundedScale: theme.radius
 
+    // Warm paper and muted ink, so the page reads like a book rather than a
+    // flat dark panel. The Omarchy accent still drives the controls.
+    readonly property color paper: "#efe8da"
+    readonly property color ink: "#3a332a"
+    readonly property color inkSoft: "#847968"
+    readonly property color rule: "#d2c6b1"
+    readonly property color chrome: "#242017"
     readonly property var pageTypes: ["agenda", "lines", "dots", "blank"]
     readonly property var styleIds: ["plain", "book", "hand", "mono"]
     readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Dots"), qsTr("Blank")]
@@ -24,7 +31,8 @@ ApplicationWindow {
 
     property bool helpVisible: false
     property bool drawMode: false
-    property string penColor: theme.accent
+    property QtObject calendar: datePicker
+    property string penColor: "#8a6a4a"
     property int penWidth: 3
 
     // The chosen writing style follows every page, including new ones.
@@ -61,7 +69,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96
-                color: "#17171b"
+                color: win.chrome
 
                 Column {
                     anchors.fill: parent
@@ -88,14 +96,35 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Next day")
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            text: backend.longDate
-                            font.bold: true
-                            font.pixelSize: 16
-                            elide: Text.ElideRight
+                        ToolButton {
+                            text: "▦"
+                            onClicked: datePicker.openFor(backend.date)
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Pick a date")
                         }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: datePicker.openFor(backend.date)
+                            }
+                            Label {
+                                anchors.fill: parent
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: backend.longDate
+                                color: "#f2eadb"
+                                font.family: "Noto Serif, Liberation Serif"
+                                font.bold: true
+                                font.pixelSize: 17
+                                elide: Text.ElideRight
+                            }
+                        }
+
                         ToolButton {
                             text: "♪"
                             checkable: true
@@ -136,19 +165,19 @@ ApplicationWindow {
                         spacing: 10
                         anchors.margins: 6
 
-                        Label { text: qsTr("Page") }
+                        Label { text: qsTr("Page"); color: "#e6ddcc" }
                         ComboBox {
                             model: win.pageTypeNames
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
                             onActivated: backend.setPageType(win.pageTypes[index])
                         }
-                        Label { text: qsTr("Style") }
+                        Label { text: qsTr("Style"); color: "#e6ddcc" }
                         ComboBox {
                             model: win.styleNames
                             currentIndex: win.styleIds.indexOf(backend.fontStyle)
                             onActivated: backend.setFontStyle(win.styleIds[index])
                         }
-                        Label { text: qsTr("Size") }
+                        Label { text: qsTr("Size"); color: "#e6ddcc" }
                         SpinBox {
                             from: 11
                             to: 24
@@ -156,9 +185,9 @@ ApplicationWindow {
                             onValueModified: backend.setFontSize(value)
                         }
                         Item { Layout.fillWidth: true }
-                        Label { text: qsTr("Pen"); visible: win.drawMode }
+                        Label { text: qsTr("Pen"); visible: win.drawMode; color: "#e6ddcc" }
                         Repeater {
-                            model: ["#FFD60A", "#FF6B6B", "#69DB7C", "#74C0FC"]
+                            model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
                             visible: win.drawMode
                             delegate: Rectangle {
                                 width: 20
@@ -166,7 +195,7 @@ ApplicationWindow {
                                 radius: 10
                                 color: modelData
                                 border.width: win.penColor === modelData ? 2 : 0
-                                border.color: "#ffffff"
+                                border.color: "#f2eadb"
                                 MouseArea {
                                     anchors.fill: parent
                                     onClicked: win.penColor = modelData
@@ -184,58 +213,181 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Loader {
-                    anchors.fill: parent
-                    source: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
-                }
-
-                // Always on top, but mouse events reach the text fields until
-                // drawing is switched on. Strokes stay on the page they were
-                // drawn on because the backend stores them per date.
-                DrawingCanvas {
-                    id: canvas
-                    objectName: "drawingCanvas"
-                    anchors.fill: parent
-                    z: 5
-                    drawMode: win.drawMode
-                    penColor: win.penColor
-                    penWidth: win.penWidth
-                }
-
-                Connections {
-                    target: backend
-                    function onPageChanged() { canvas.load() }
-                    function onReminderTriggered(title) {
-                        bannerText.text = title
-                        banner.visible = true
-                        bannerTimer.restart()
-                    }
+                Rectangle {
+                    id: paperShadow
+                    anchors.fill: paper
+                    anchors.topMargin: 8
+                    anchors.leftMargin: 8
+                    z: 0
+                    radius: Math.min(6, theme.radius)
+                    color: "#000000"
+                    opacity: 0.3
                 }
 
                 Rectangle {
-                    id: banner
-                    visible: false
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 16
-                    z: 10
-                    width: Math.min(420, parent.width - 32)
-                    height: 48
-                    radius: Math.min(6, theme.radius)
-                    color: "#2b2b33"
-                    border.color: theme.accent
-                    Label {
-                        id: bannerText
-                        anchors.centerIn: parent
-                        width: parent.width - 20
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        color: "#f5f5f5"
+                    id: paper
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    z: 1
+                    radius: Math.min(3, theme.radius)
+                    color: win.paper
+                    border.color: "#c6b99f"
+                    border.width: 1
+
+                    // A shaded spine gives the page a bound, book-like edge.
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 18
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "#cbbeaa" }
+                            GradientStop { position: 0.5; color: "#d8ccb7" }
+                            GradientStop { position: 1.0; color: "#c3b69f" }
+                        }
                     }
-                    Timer {
-                        id: bannerTimer
-                        interval: 5000
-                        onTriggered: banner.visible = false
+                    Rectangle {
+                        x: 18
+                        width: 1
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        color: "#b9aa91"
+                    }
+
+                    Item {
+                        id: pageSurface
+                        anchors.fill: parent
+                        anchors.leftMargin: 30
+                        anchors.rightMargin: 16
+                        anchors.topMargin: 14
+                        anchors.bottomMargin: 16
+                        transform: Translate { id: flipShift; x: 0 }
+
+                        Loader {
+                            anchors.fill: parent
+                            source: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
+                        }
+
+                        // Always on top, but mouse events reach the text fields
+                        // until drawing is switched on. Drawings belong to the
+                        // page they were made on and reload with it.
+                        DrawingCanvas {
+                            id: canvas
+                            objectName: "drawingCanvas"
+                            anchors.fill: parent
+                            z: 5
+                            drawMode: win.drawMode
+                            penColor: win.penColor
+                            penWidth: win.penWidth
+                        }
+                    }
+
+                    // Clicking the page edges turns the page, like a book.
+                    MouseArea {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 2
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 28
+                        z: 7
+                        enabled: !win.drawMode
+                        hoverEnabled: true
+                        onClicked: backend.stepDay(-1)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 4
+                            color: "#8a6a4a"
+                            opacity: parent.containsMouse ? 0.12 : 0
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "‹"
+                            color: win.inkSoft
+                            font.pixelSize: 26
+                            opacity: parent.containsMouse ? 1 : 0.25
+                        }
+                    }
+                    MouseArea {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 2
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 28
+                        z: 7
+                        enabled: !win.drawMode
+                        hoverEnabled: true
+                        onClicked: backend.stepDay(1)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 4
+                            color: "#8a6a4a"
+                            opacity: parent.containsMouse ? 0.12 : 0
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "›"
+                            color: win.inkSoft
+                            font.pixelSize: 26
+                            opacity: parent.containsMouse ? 1 : 0.25
+                        }
+                    }
+
+                    ParallelAnimation {
+                        id: flip
+                        NumberAnimation {
+                            target: pageSurface
+                            property: "opacity"
+                            from: 0.45
+                            to: 1
+                            duration: 240
+                            easing.type: Easing.OutQuad
+                        }
+                        NumberAnimation {
+                            target: flipShift
+                            property: "x"
+                            from: 14
+                            to: 0
+                            duration: 240
+                            easing.type: Easing.OutQuad
+                        }
+                    }
+
+                    Connections {
+                        target: backend
+                        function onPageChanged() { canvas.load() }
+                        function onDateChanged() { flip.start() }
+                        function onReminderTriggered(title) {
+                            bannerText.text = title
+                            banner.visible = true
+                            bannerTimer.restart()
+                        }
+                    }
+
+                    Rectangle {
+                        id: banner
+                        visible: false
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 16
+                        z: 10
+                        width: Math.min(420, parent.width - 32)
+                        height: 48
+                        radius: Math.min(6, theme.radius)
+                        color: win.chrome
+                        border.color: theme.accent
+                        Label {
+                            id: bannerText
+                            anchors.centerIn: parent
+                            width: parent.width - 20
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            color: "#f5eee0"
+                        }
+                        Timer {
+                            id: bannerTimer
+                            interval: 5000
+                            onTriggered: banner.visible = false
+                        }
                     }
                 }
             }
@@ -243,13 +395,13 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
-                color: "#17171b"
+                color: win.chrome
                 Label {
                     anchors.left: parent.left
                     anchors.leftMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
                     text: backend.status
-                    color: "#9a9aa4"
+                    color: "#a99e8b"
                     font.pixelSize: 12
                     elide: Text.ElideRight
                 }
@@ -263,6 +415,12 @@ ApplicationWindow {
 
         HelpOverlay {
             z: 40
+        }
+
+        DatePicker {
+            id: datePicker
+            objectName: "datePicker"
+            z: 50
         }
     }
 

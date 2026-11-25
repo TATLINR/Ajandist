@@ -6,13 +6,13 @@ Item {
     // The page type decides what the ruled background looks like; the text
     // itself is one field so the chosen writing style applies to all of it.
     Canvas {
-        id: paper
+        id: paperLines
         anchors.fill: parent
         onPaint: {
             const ctx = getContext("2d")
             ctx.clearRect(0, 0, width, height)
-            ctx.strokeStyle = "#2c2c33"
-            ctx.fillStyle = "#2c2c33"
+            ctx.strokeStyle = win.rule
+            ctx.fillStyle = win.rule
             ctx.lineWidth = 1
             if (backend.pageType === "lines") {
                 for (let y = 48; y < height; y += 40) {
@@ -33,7 +33,7 @@ Item {
         Component.onCompleted: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
-        Connections { target: backend; function onPageChanged() { paper.requestPaint() } }
+        Connections { target: backend; function onPageChanged() { paperLines.requestPaint() } }
     }
 
     TextArea {
@@ -41,6 +41,8 @@ Item {
         anchors.margins: 24
         text: backend.pageText
         wrapMode: TextArea.Wrap
+        color: win.ink
+        placeholderTextColor: win.inkSoft
         font.family: win.textFont
         font.italic: win.textItalic
         font.pixelSize: win.textSize

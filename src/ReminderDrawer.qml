@@ -8,7 +8,7 @@ Drawer {
     edge: Qt.RightEdge
     width: Math.min(390, win.width * 0.9)
     height: win.height
-    background: Rectangle { color: "#18181c" }
+    background: Rectangle { color: win.chrome }
 
     ColumnLayout {
         anchors.fill: parent
@@ -25,7 +25,7 @@ Drawer {
             ToolButton { text: "✕"; onClicked: drawer.close() }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#3a3a42" }
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#4a4132" }
 
         TextField {
             id: titleField
@@ -71,7 +71,7 @@ Drawer {
                     width: parent.width
                     visible: backend.reminders.length === 0
                     text: qsTr("No reminders yet")
-                    color: "#9a9aa4"
+                    color: "#a99e8b"
                     horizontalAlignment: Text.AlignHCenter
                     topPadding: 24
                 }
@@ -83,7 +83,7 @@ Drawer {
                         width: parent.width
                         height: 52
                         radius: Math.min(4, theme.radius)
-                        color: "#24242a"
+                        color: "#302b22"
 
                         RowLayout {
                             anchors.fill: parent
@@ -96,7 +96,7 @@ Drawer {
                             Label {
                                 Layout.fillWidth: true
                                 text: modelData.title
-                                color: modelData.fired ? "#777780" : "#f0f0f2"
+                                color: modelData.fired ? "#8f8576" : "#f0e8da"
                                 elide: Text.ElideRight
                             }
                             ToolButton {

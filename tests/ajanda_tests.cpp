@@ -26,6 +26,13 @@ private slots:
         QVERIFY(QFile::exists(dir.path() + "/pages.json"));
     }
 
+    void newPageUsesBookStyle()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        QCOMPARE(backend.fontStyle(), QString("book"));
+    }
+
     void styleAndPageTypePersist()
     {
         QTemporaryDir dir;
