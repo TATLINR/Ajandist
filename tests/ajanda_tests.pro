@@ -1,0 +1,9 @@
+QT += core gui quick quickcontrols2 testlib dbus multimedia
+CONFIG += c++17 testcase
+TARGET = ajanda_tests
+TEMPLATE = app
+
+INCLUDEPATH += ../src
+
+HEADERS += ../src/backend.h ../src/cli.h ../src/sound.h ../src/theme.h ../src/translator.h
+SOURCES += ajanda_tests.cpp ../src/backend.cpp ../src/cli.cpp ../src/sound.cpp ../src/theme.cpp ../src/translator.cpp

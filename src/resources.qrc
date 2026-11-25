@@ -1,0 +1,12 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="AgendaPage.qml">AgendaPage.qml</file>
+        <file alias="NotesPage.qml">NotesPage.qml</file>
+        <file alias="DrawingCanvas.qml">DrawingCanvas.qml</file>
+        <file alias="ReminderDrawer.qml">ReminderDrawer.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/tr.json">i18n/tr.json</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ajanda
+Name[tr]=Ajanda
+Comment=Dated planner with styled writing, drawings and reminders
+Comment[tr]=Stilili yazı, çizim ve hatırlatıcılarla günlük ajanda
+Exec=ajanda %f
+Icon=ajanda
+Terminal=false
+Categories=Utility;Office;
+StartupWMClass=ajanda

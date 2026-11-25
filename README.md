@@ -1,0 +1,53 @@
+# Ajanda
+
+![Ajanda penceresi](preview.png)
+
+Tarihlere göre ayrılan sayfaları olan, seçilen yazı stiliyle yazı yazabildiğiniz,
+sayfa üzerine çizim yapabildiğiniz ve zamanı gelince masaüstü bildirimi gösteren
+hatırlatıcılar ekleyebildiğiniz bir masaüstü ajandası. Omarchy temasını ve
+dilini canlı takip eder.
+
+## Özellikler
+
+- **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Noktalı, Boş.
+- **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası ayarlanır.
+  Stil ve boyut sayfaya göre kaydedilir.
+- **Sayfa sesi:** Gün değiştirildiğinde kısa bir sayfa çevirme sesi çalınır. Sessize
+  almak için üst çubuktaki `♪` düğmesine basın. Ses dosyası uygulama tarafından
+  üretilir, indirilen bir dosya yoktur.
+- **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
+  aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
+  açıldığında korunur. Renk seçimi, geri al/yinele ve temizleme vardır.
+- **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
+  bildirimi ve uygulama içi uyarı gösterilir.
+- **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar
+  `~/.local/share/ajanda/` altına JSON olarak yazılır.
+
+## Kısayollar
+
+| Tuş | İşlev |
+| --- | --- |
+| `Ctrl+D` | Çizim modunu aç/kapat |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Son çizgiyi geri al / yinele |
+| `Ctrl+←` / `Ctrl+→` | Önceki / sonraki gün |
+| `Ctrl+T` | Bugüne dön |
+| `Ctrl+N` | Yeni hatırlatıcı |
+| `F1` | Kısayolları göster |
+| `Ctrl+Q` | Çık |
+
+Boşluk tuşu ve harfler yazı yazmak için ayrılmıştır; bu yüzden ana eylem `Ctrl+D`'dir.
+
+## Geliştirme
+
+```sh
+bin/build     # qmake6 + make
+bin/test      # offscreen Qt Test
+bin/install   # makepkg -fsi, uygulamayı menüye kurar
+```
+
+Ajanslar için ekransız komutlar:
+
+```sh
+ajanda list --json     # sayfa tarihleri ve hatırlatıcılar
+ajanda export --json   # tüm veriler
+```
