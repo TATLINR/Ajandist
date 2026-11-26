@@ -8,6 +8,7 @@
         <file alias="SmallToolButton.qml">SmallToolButton.qml</file>
         <file alias="SmallComboBox.qml">SmallComboBox.qml</file>
         <file alias="SmallSpinBox.qml">SmallSpinBox.qml</file>
+        <file alias="SizeStepper.qml">SizeStepper.qml</file>
         <file alias="DatePicker.qml">DatePicker.qml</file>
         <file alias="ReminderDrawer.qml">ReminderDrawer.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>

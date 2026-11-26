@@ -78,6 +78,7 @@ ApplicationWindow {
             // No colour dot is left on screen: the pen popup opens from the ✎
             // button in the top row and closes as soon as a colour is picked.
             Rectangle {
+                objectName: "penSizeDot"
                 visible: win.drawMode
                 width: Math.min(10, 4 + win.penWidth / 3)
                 height: width
@@ -105,15 +106,13 @@ ApplicationWindow {
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Eraser")
             }
-            SmallSpinBox {
+            SizeStepper {
+                objectName: "penSizeBox"
                 visible: win.drawMode
                 from: 1
                 to: 24
                 value: win.penWidth
-                Layout.preferredWidth: win.compact ? 52 : 60
-                onValueModified: win.penWidth = value
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Pen size")
+                onModified: function(value) { win.penWidth = value }
             }
             Label {
                 visible: win.drawMode
@@ -128,18 +127,17 @@ ApplicationWindow {
                     hoverEnabled: true
                 }
             }
-            SmallSpinBox {
+            SizeStepper {
+                objectName: "eraserSizeBox"
                 visible: win.drawMode
                 from: 6
                 to: 48
                 stepSize: 2
                 value: win.eraserWidth
-                Layout.preferredWidth: win.compact ? 52 : 60
-                onValueModified: win.eraserWidth = value
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Eraser size")
+                onModified: function(value) { win.eraserWidth = value }
             }
             Rectangle {
+                objectName: "eraserSizeDot"
                 visible: win.drawMode
                 width: Math.min(12, 6 + win.eraserWidth / 6)
                 height: width

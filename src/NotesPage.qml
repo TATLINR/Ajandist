@@ -3,6 +3,14 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 
 Item {
+    id: notePage
+    objectName: "notePage"
+
+    // A fresh note starts where the user clicks. Once there is text the normal
+    // TextArea click/selection behaviour takes over again.
+    property real noteX: 24
+    property real noteY: 24
+
     // The page type decides what the ruled background looks like; the text
     // itself is one field so the chosen writing style applies to all of it.
     Canvas {
@@ -37,8 +45,12 @@ Item {
     }
 
     TextArea {
+        id: noteEdit
         anchors.fill: parent
-        anchors.margins: 24
+        leftPadding: notePage.noteX
+        rightPadding: 24
+        topPadding: notePage.noteY
+        bottomPadding: 24
         text: backend.pageText
         wrapMode: TextArea.Wrap
         color: win.textColor
@@ -51,6 +63,31 @@ Item {
         onTextChanged: {
             if (text !== backend.pageText)
                 backend.setPageText(text)
+        }
+    }
+
+    MouseArea {
+        id: noteStartArea
+        objectName: "noteStartArea"
+        anchors.fill: parent
+        z: 2
+        enabled: noteEdit.text.trim() === ""
+        onClicked: function(mouse) {
+            notePage.noteX = Math.max(12, Math.min(mouse.x, width - 80))
+            notePage.noteY = Math.max(12, Math.min(mouse.y, height - 40))
+            noteEdit.forceActiveFocus()
+        }
+    }
+
+    Connections {
+        target: backend
+        function onPageChanged() {
+            notePage.noteX = 24
+            notePage.noteY = 24
+        }
+        function onDateChanged() {
+            notePage.noteX = 24
+            notePage.noteY = 24
         }
     }
 }
