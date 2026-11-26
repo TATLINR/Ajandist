@@ -310,7 +310,7 @@ ApplicationWindow {
                             visible: !win.spread
                             Layout.preferredWidth: win.compact ? 88 : 118
                             currentIndex: win.pageTypes.indexOf(backend.pageType)
-                            onActivated: backend.setPageType(win.pageTypes[index])
+                            onActivated: function(index) { backend.setPageType(win.pageTypes[index]) }
                         }
 
                         // The colour button lives under the writing heading.
@@ -336,7 +336,7 @@ ApplicationWindow {
                             model: win.styleNames
                             Layout.preferredWidth: win.compact ? 88 : 118
                             currentIndex: win.styleIds.indexOf(backend.fontStyle)
-                            onActivated: backend.setFontStyle(win.styleIds[index])
+                            onActivated: function(index) { backend.setFontStyle(win.styleIds[index]) }
                         }
                         Label {
                             text: qsTr("Size")
@@ -349,7 +349,7 @@ ApplicationWindow {
                             to: 24
                             Layout.preferredWidth: win.compact ? 70 : 76
                             value: backend.fontSize
-                            onValueModified: backend.setFontSize(value)
+                            onValueModified: function(value) { backend.setFontSize(value) }
                         }
                         Item { Layout.fillWidth: true }
                         Loader { Layout.fillWidth: true; sourceComponent: win.compact ? null : drawTools }
