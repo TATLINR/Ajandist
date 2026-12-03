@@ -87,7 +87,9 @@ Item {
         font.family: win.textFont
         font.italic: win.textItalic
         font.pixelSize: win.textSize
-        placeholderText: qsTr("Your note...")
+        // Material floats a non-empty placeholder above the writing, which
+        // overlapped the first lines. Drop the hint as soon as there is text.
+        placeholderText: noteEdit.text.length === 0 ? qsTr("Your note...") : ""
         background: Rectangle { color: "transparent" }
         onTextChanged: {
             if (text !== backend.pageText)

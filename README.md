@@ -16,15 +16,18 @@ dilini canlı takip eder.
 ## Özellikler
 
 - **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Noktalı, Boş.
-- **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası ayarlanır.
-  Stil ve boyut sayfaya göre kaydedilir.
+- **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası
+  ayarlanır. Stil ve boyut sayfaya göre kaydedilir. Üst çubukta `Sayfa`, `Stil`
+  ve `Boyut` başlıklı üç ayrı grup vardır; yazı boyutu `−` / `+` düğmeleriyle
+  değişir ve yazıya anında yansır.
 - **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
   (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
   `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem
   geri gelir.
 - **Bölünmüş ekran:** 900 px altında üst çubuk sıkışır, çizim araçları kendi
   satırına geçer ve sayfa kenar boşlukları küçülür. Pencere 560×460'ya kadar
-  küçültülebilir ve açılışta ekrandan büyük açılmaz.
+  küçültülebilir ve açılışta ekrandan büyük açılmaz. Ajanda satırları yazı
+  boyutuyla birlikte büyür; pencere kısaysa saat listesi kaydırılabilir.
 - **Geniş ekran kitabı:** Pencere 1400 px ve üzerine genişletildiğinde açık bir
   kitap görünümü olur: solda saat planı, sağda notlar ve çizim, ortada gölgeli
   sırt. Dar ekranda tek sayfa ve sayfa tipi seçimi kalır.
@@ -50,11 +53,13 @@ dilini canlı takip eder.
   o noktadan başlar. Sayfaya bir şeyler yazdıktan sonra normal metin kutusu
   davranışı geri gelir; gün veya sayfa değiştirince başlangıç noktası sıfırlanır.
   Çizgili sayfada yazı satırları gerçek metin yüksekliğine göre çizilen
-  çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz.
-- **Yazı renkleri:** `Stil` başlığının altındaki `Renkler` düğmesi, yazı rengi
-  paletini hemen altında açar. Seçilen renk sayfaya kaydedilir; ilk renk kağıdın
-  kendi mürekkep rengini (krem/siyah moda göre) kullanır. Araç düğmeleri ve
-  paletler küçültülmüştür, dar pencerede de aynı düzen korunur.
+  çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz. “Notunuz...”
+  ipucu yazı başlayınca kaybolur, böylece metnin üstüne binmez.
+- **Yazı renkleri:** `Stil` başlığının altındaki stil menüsünün yanında duran
+  `Renkler` düğmesi, yazı rengi paletini hemen altında açar. Seçilen renk
+  sayfaya kaydedilir; ilk renk kağıdın kendi mürekkep rengini (krem/siyah moda
+  göre) kullanır. Araç düğmeleri ve paletler küçültülmüştür, dar pencerede de
+  aynı düzen korunur.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar

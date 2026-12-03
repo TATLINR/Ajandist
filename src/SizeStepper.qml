@@ -5,6 +5,10 @@ import QtQuick.Layouts
 // Compact size control with explicit, easy-to-hit step buttons. SpinBox
 // indicators proved unreliable in the narrow toolbar, so the value is changed
 // through these buttons instead.
+//
+// The buttons only report the requested value. The owner keeps `value` bound to
+// the real setting, so the number always matches the page even when the size is
+// changed from elsewhere (or restored from disk).
 RowLayout {
     id: stepper
     spacing: 0
@@ -23,10 +27,8 @@ RowLayout {
         Layout.preferredHeight: 28
         onClicked: {
             const next = Math.max(stepper.from, stepper.value - stepper.stepSize)
-            if (next !== stepper.value) {
-                stepper.value = next
+            if (next !== stepper.value)
                 stepper.modified(next)
-            }
         }
     }
     Label {
@@ -47,10 +49,8 @@ RowLayout {
         Layout.preferredHeight: 28
         onClicked: {
             const next = Math.min(stepper.to, stepper.value + stepper.stepSize)
-            if (next !== stepper.value) {
-                stepper.value = next
+            if (next !== stepper.value)
                 stepper.modified(next)
-            }
         }
     }
 }
