@@ -11,6 +11,31 @@ Item {
     property real noteX: 24
     property real noteY: 24
 
+    // The ruling follows the real text line height, so every written line sits
+    // on a line instead of floating above the first one at the top of the page.
+    readonly property bool ruled: backend.pageType === "lines"
+    readonly property real lineStep: {
+        if (noteEdit.lineCount > 0 && noteEdit.contentHeight > 0)
+            return noteEdit.contentHeight / noteEdit.lineCount
+        return Math.max(16, Math.ceil(inkMetrics.height))
+    }
+    readonly property real firstBaseline: noteEdit.topPadding + inkMetrics.ascent
+
+    FontMetrics {
+        id: inkMetrics
+        font: noteEdit.font
+        onFontChanged: paperLines.requestPaint()
+    }
+
+    function alignedTop(y) {
+        return Math.max(12, Math.min(y, height - 40))
+    }
+
+    function resetAnchor() {
+        noteX = 24
+        noteY = 24
+    }
+
     // The page type decides what the ruled background looks like; the text
     // itself is one field so the chosen writing style applies to all of it.
     Canvas {
@@ -23,7 +48,11 @@ Item {
             ctx.fillStyle = win.rule
             ctx.lineWidth = 1
             if (backend.pageType === "lines") {
-                for (let y = 48; y < height; y += 40) {
+                const step = notePage.lineStep
+                let y = notePage.firstBaseline
+                while (y - step >= 24)
+                    y -= step
+                for (; y < height; y += step) {
                     ctx.beginPath()
                     ctx.moveTo(24, y)
                     ctx.lineTo(width - 24, y)
@@ -64,6 +93,9 @@ Item {
             if (text !== backend.pageText)
                 backend.setPageText(text)
         }
+        onContentHeightChanged: paperLines.requestPaint()
+        onLineCountChanged: paperLines.requestPaint()
+        onTopPaddingChanged: paperLines.requestPaint()
     }
 
     MouseArea {
@@ -74,20 +106,15 @@ Item {
         enabled: noteEdit.text.trim() === ""
         onClicked: function(mouse) {
             notePage.noteX = Math.max(12, Math.min(mouse.x, width - 80))
-            notePage.noteY = Math.max(12, Math.min(mouse.y, height - 40))
+            notePage.noteY = notePage.alignedTop(mouse.y)
             noteEdit.forceActiveFocus()
         }
     }
 
     Connections {
         target: backend
-        function onPageChanged() {
-            notePage.noteX = 24
-            notePage.noteY = 24
-        }
-        function onDateChanged() {
-            notePage.noteX = 24
-            notePage.noteY = 24
-        }
+        function onPageChanged() { notePage.resetAnchor() }
+        function onDateChanged() { notePage.resetAnchor() }
+        function onStyleChanged() { notePage.resetAnchor() }
     }
 }

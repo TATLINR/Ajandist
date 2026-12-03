@@ -46,6 +46,7 @@ Item {
                         font.family: win.textFont
                         font.italic: win.textItalic
                         font.pixelSize: win.textSize
+                        verticalAlignment: TextInput.AlignVCenter
                         placeholderText: qsTr("Write your plan...")
                         background: Rectangle { color: "transparent" }
                         onTextChanged: {

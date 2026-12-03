@@ -351,8 +351,14 @@ ApplicationWindow {
                             value: backend.fontSize
                             onValueModified: function(value) { backend.setFontSize(value) }
                         }
+                        // The spacer keeps the drawing tools together on the
+                        // right instead of letting them spread over the row.
                         Item { Layout.fillWidth: true }
-                        Loader { Layout.fillWidth: true; sourceComponent: win.compact ? null : drawTools }
+                        Loader {
+                            Layout.preferredWidth: item ? item.implicitWidth : 0
+                            Layout.preferredHeight: 40
+                            sourceComponent: win.compact ? null : drawTools
+                        }
                     }
 
                     // A split screen gets its own row for the drawing tools.
@@ -362,7 +368,12 @@ ApplicationWindow {
                         visible: win.compact
                         spacing: 4
                         anchors.margins: 6
-                        Loader { Layout.fillWidth: true; sourceComponent: win.compact ? drawTools : null }
+                        Item { Layout.fillWidth: true }
+                        Loader {
+                            Layout.preferredWidth: item ? item.implicitWidth : 0
+                            Layout.preferredHeight: 40
+                            sourceComponent: win.compact ? drawTools : null
+                        }
                     }
                 }
             }

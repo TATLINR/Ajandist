@@ -43,11 +43,14 @@ dilini canlı takip eder.
   üzerine gelen kısmını siler; geri al/yinele silinen kısmı da geri getirir.
   Kalem (1–24) ve silgi (6–48) boyutu, yanındaki `−` / `+` düğmeleriyle
   büyütülüp küçültülür; aradaki `•—•` işareti küçükten büyüğe doğru boyut
-  ölçeğini gösterir. Boyutlar anında çizim tuvaline yansır. Temizleme düğmesi
-  tüm çizimleri kaldırır.
+  ölçeğini gösterir. Boyutlar anında çizim tuvaline yansır. Çizim araçları
+  açıldığında sağ tarafta bir arada kalır, satır boyunca yayılmaz. Temizleme
+  düğmesi tüm çizimleri kaldırır.
 - **Yazmaya başlama:** Boş bir not sayfasında istediğin yere tıkla; yazı tam
   o noktadan başlar. Sayfaya bir şeyler yazdıktan sonra normal metin kutusu
   davranışı geri gelir; gün veya sayfa değiştirince başlangıç noktası sıfırlanır.
+  Çizgili sayfada yazı satırları gerçek metin yüksekliğine göre çizilen
+  çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz.
 - **Yazı renkleri:** `Stil` başlığının altındaki `Renkler` düğmesi, yazı rengi
   paletini hemen altında açar. Seçilen renk sayfaya kaydedilir; ilk renk kağıdın
   kendi mürekkep rengini (krem/siyah moda göre) kullanır. Araç düğmeleri ve
