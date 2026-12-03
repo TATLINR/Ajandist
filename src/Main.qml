@@ -36,9 +36,11 @@ ApplicationWindow {
     readonly property color spineLine: darkPage ? "#3a3a3a" : "#b9aa91"
     readonly property string grainColor: darkPage ? "rgba(255,255,255,0.030)" : "rgba(120,100,70,0.035)"
     readonly property var pageTypes: ["agenda", "lines", "dots", "blank"]
-    readonly property var styleIds: ["plain", "book", "hand", "mono"]
+    readonly property var styleIds: ["plain", "book", "hand", "cursive", "print", "news", "typewriter", "mono"]
     readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Dots"), qsTr("Blank")]
-    readonly property var styleNames: [qsTr("Plain"), qsTr("Book"), qsTr("Handwriting"), qsTr("Mono")]
+    readonly property var styleNames: [qsTr("Plain"), qsTr("Book"), qsTr("Handwriting"),
+                                       qsTr("Cursive"), qsTr("Print"), qsTr("Newspaper"),
+                                       qsTr("Typewriter"), qsTr("Mono")]
 
     property bool helpVisible: false
     property bool drawMode: false
@@ -54,12 +56,18 @@ ApplicationWindow {
     readonly property bool compact: width < 900
     property QtObject activeCanvas: spread ? rightSheet.canvas : singleSheet.canvas
 
-    // The chosen writing style follows every page, including new ones.
-    property string textFont: backend.fontStyle === "book" ? "Noto Serif, Liberation Serif"
-                            : backend.fontStyle === "hand" ? "Caveat, Noto Serif, Liberation Serif"
-                            : backend.fontStyle === "mono" ? "JetBrains Mono, Liberation Mono"
-                            : "Noto Sans, Liberation Sans"
-    property bool textItalic: backend.fontStyle === "hand"
+    // The chosen writing style follows every page, including new ones. Each
+    // style uses a bundled font so it looks the same on every machine. Qt falls
+    // back for missing glyphs, so a single family name is enough here.
+    property string textFont: backend.fontStyle === "book" ? "Noto Serif"
+                            : backend.fontStyle === "hand" ? "Caveat"
+                            : backend.fontStyle === "cursive" ? "Dancing Script"
+                            : backend.fontStyle === "print" ? "Patrick Hand"
+                            : backend.fontStyle === "news" ? "Playfair Display"
+                            : backend.fontStyle === "typewriter" ? "Courier Prime"
+                            : backend.fontStyle === "mono" ? "JetBrains Mono"
+                            : "Noto Sans"
+    property bool textItalic: false
     property int textSize: backend.fontSize
     property color textColor: backend.textColor === "" ? win.ink : backend.textColor
 

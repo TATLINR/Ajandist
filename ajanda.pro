@@ -7,6 +7,7 @@ TEMPLATE = app
 HEADERS += \
     src/backend.h \
     src/cli.h \
+    src/fonts.h \
     src/sound.h \
     src/theme.h \
     src/translator.h
@@ -15,6 +16,7 @@ SOURCES += \
     src/main.cpp \
     src/backend.cpp \
     src/cli.cpp \
+    src/fonts.cpp \
     src/sound.cpp \
     src/theme.cpp \
     src/translator.cpp

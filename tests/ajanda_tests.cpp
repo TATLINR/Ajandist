@@ -57,6 +57,20 @@ private slots:
         QVERIFY(!reopened.longDate().isEmpty());
     }
 
+    void everyWritingStyleIsAccepted()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        const QStringList styles{"plain", "book", "hand", "cursive",
+                                 "print", "news", "typewriter", "mono"};
+        for (const QString &style : styles) {
+            backend.setFontStyle(style);
+            QCOMPARE(backend.fontStyle(), style);
+        }
+        backend.setFontStyle("unknown");
+        QCOMPARE(backend.fontStyle(), QString("mono"));
+    }
+
     void strokesStayOnTheirPage()
     {
         QTemporaryDir dir;

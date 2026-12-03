@@ -106,7 +106,8 @@ void Backend::setPageType(const QString &type) {
 }
 
 void Backend::setFontStyle(const QString &style) {
-    if (style != "plain" && style != "book" && style != "hand" && style != "mono")
+    if (style != "plain" && style != "book" && style != "hand" && style != "cursive"
+        && style != "print" && style != "news" && style != "typewriter" && style != "mono")
         return;
     if (style == m_fontStyle)
         return;

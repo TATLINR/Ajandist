@@ -18,6 +18,9 @@ package() {
   cd "$startdir/.."
   install -Dm755 build/ajanda "$pkgdir/usr/bin/ajanda"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  for license in src/fonts/OFL-*.txt; do
+    install -Dm644 "$license" "$pkgdir/usr/share/licenses/$pkgname/fonts/$(basename "$license")"
+  done
   install -Dm644 "$startdir/ajanda.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/ajanda.svg"
   install -Dm644 "$startdir/ajanda.desktop" "$pkgdir/usr/share/applications/ajanda.desktop"
 }

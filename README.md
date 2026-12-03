@@ -16,10 +16,13 @@ dilini canlı takip eder.
 ## Özellikler
 
 - **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Noktalı, Boş.
-- **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası
-  ayarlanır. Stil ve boyut sayfaya göre kaydedilir. Üst çubukta sayfa, stil ve
-  boyut denetimleri tek satırda yan yana durur; yazı boyutu `−` / `+`
-  düğmeleriyle değişir ve yazıya anında yansır.
+- **Yazı stilleri:** Düz, Kitap, El Yazısı, Bitişik, Baskı, Gazete, Daktilo ve
+  Tek Aralıklı; boyut 11–24 arası ayarlanır. Stil ve boyut sayfaya göre
+  kaydedilir. Yazı tipleri uygulamanın içinde gelir (Caveat, Dancing Script,
+  Patrick Hand, Playfair Display, Courier Prime), böylece sistemde font
+  kurulu olmasa da her stilde aynı görünür. Üst çubukta sayfa, stil ve boyut
+  denetimleri tek satırda yan yana durur; yazı boyutu `−` / `+` düğmeleriyle
+  değişir ve yazıya anında yansır.
 - **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
   (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
   `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem

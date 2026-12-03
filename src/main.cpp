@@ -9,6 +9,7 @@
 
 #include "backend.h"
 #include "cli.h"
+#include "fonts.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -29,6 +30,10 @@ int main(int argc, char *argv[]) {
     // and the launcher pick up the installed icon.
     app.setDesktopFileName("ajanda");
     app.setWindowIcon(QIcon::fromTheme("ajanda"));
+
+    // The writing styles must work on machines without these families, so the
+    // fonts travel inside the binary and are registered before any QML loads.
+    registerBundledFonts();
 
     QQuickStyle::setStyle("Material");
 
