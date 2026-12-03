@@ -17,9 +17,9 @@ dilini canlı takip eder.
 
 - **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Noktalı, Boş.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Tek Aralıklı; boyut 11–24 arası
-  ayarlanır. Stil ve boyut sayfaya göre kaydedilir. Üst çubukta `Sayfa`, `Stil`
-  ve `Boyut` başlıklı üç ayrı grup vardır; yazı boyutu `−` / `+` düğmeleriyle
-  değişir ve yazıya anında yansır.
+  ayarlanır. Stil ve boyut sayfaya göre kaydedilir. Üst çubukta sayfa, stil ve
+  boyut denetimleri tek satırda yan yana durur; yazı boyutu `−` / `+`
+  düğmeleriyle değişir ve yazıya anında yansır.
 - **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
   (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
   `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem
@@ -55,11 +55,10 @@ dilini canlı takip eder.
   Çizgili sayfada yazı satırları gerçek metin yüksekliğine göre çizilen
   çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz. “Notunuz...”
   ipucu yazı başlayınca kaybolur, böylece metnin üstüne binmez.
-- **Yazı renkleri:** `Stil` başlığının altındaki stil menüsünün yanında duran
-  `Renkler` düğmesi, yazı rengi paletini hemen altında açar. Seçilen renk
-  sayfaya kaydedilir; ilk renk kağıdın kendi mürekkep rengini (krem/siyah moda
-  göre) kullanır. Araç düğmeleri ve paletler küçültülmüştür, dar pencerede de
-  aynı düzen korunur.
+- **Yazı renkleri:** Stil menüsünün yanındaki `Renkler` düğmesi, yazı rengi
+  paletini hemen altında açar. Seçilen renk sayfaya kaydedilir; ilk renk kağıdın
+  kendi mürekkep rengini (krem/siyah moda göre) kullanır. Araç düğmeleri ve
+  paletler küçültülmüştür, dar pencerede de aynı düzen korunur.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar

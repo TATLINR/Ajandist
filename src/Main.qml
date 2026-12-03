@@ -299,68 +299,39 @@ ApplicationWindow {
                         spacing: win.compact ? 4 : 7
                         anchors.margins: 6
 
-                        // Each group has its own heading so the page, writing
-                        // style and size read as separate controls instead of
-                        // one cramped strip.
-                        ColumnLayout {
-                            spacing: 0
+                        // Flat, compact controls: the dropdowns and the size
+                        // stepper sit in one row, centred, with no headings.
+                        SmallComboBox {
+                            model: win.pageTypeNames
                             visible: !win.spread
-                            Label {
-                                text: qsTr("Page")
-                                color: "#e6ddcc"
-                                font.pixelSize: 11
-                            }
-                            SmallComboBox {
-                                model: win.pageTypeNames
-                                Layout.preferredWidth: win.compact ? 88 : 118
-                                currentIndex: win.pageTypes.indexOf(backend.pageType)
-                                onActivated: function(index) { backend.setPageType(win.pageTypes[index]) }
-                            }
+                            Layout.preferredWidth: win.compact ? 88 : 118
+                            Layout.alignment: Qt.AlignVCenter
+                            currentIndex: win.pageTypes.indexOf(backend.pageType)
+                            onActivated: function(index) { backend.setPageType(win.pageTypes[index]) }
                         }
-
-                        // Writing style and its colour palette share the
-                        // "Style" heading.
-                        ColumnLayout {
-                            spacing: 0
-                            Label {
-                                objectName: "styleHeading"
-                                text: qsTr("Style")
-                                color: "#e6ddcc"
-                                font.pixelSize: 11
-                            }
-                            RowLayout {
-                                spacing: 4
-                                SmallComboBox {
-                                    model: win.styleNames
-                                    Layout.preferredWidth: win.compact ? 88 : 118
-                                    currentIndex: win.styleIds.indexOf(backend.fontStyle)
-                                    onActivated: function(index) { backend.setFontStyle(win.styleIds[index]) }
-                                }
-                                SmallToolButton {
-                                    id: textColorButton
-                                    objectName: "textColorButton"
-                                    text: qsTr("Colors")
-                                    onClicked: textColorPalette.open()
-                                    ToolTip.visible: hovered
-                                    ToolTip.text: qsTr("Text colour")
-                                }
-                            }
+                        SmallComboBox {
+                            model: win.styleNames
+                            Layout.preferredWidth: win.compact ? 110 : 118
+                            Layout.alignment: Qt.AlignVCenter
+                            currentIndex: win.styleIds.indexOf(backend.fontStyle)
+                            onActivated: function(index) { backend.setFontStyle(win.styleIds[index]) }
                         }
-
-                        ColumnLayout {
-                            spacing: 0
-                            Label {
-                                text: qsTr("Size")
-                                color: "#e6ddcc"
-                                font.pixelSize: 11
-                            }
-                            SizeStepper {
-                                objectName: "fontSizeBox"
-                                from: 11
-                                to: 24
-                                value: backend.fontSize
-                                onModified: function(value) { backend.setFontSize(value) }
-                            }
+                        SmallToolButton {
+                            id: textColorButton
+                            objectName: "textColorButton"
+                            text: qsTr("Colors")
+                            Layout.alignment: Qt.AlignVCenter
+                            onClicked: textColorPalette.open()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Text colour")
+                        }
+                        SizeStepper {
+                            objectName: "fontSizeBox"
+                            Layout.alignment: Qt.AlignVCenter
+                            from: 11
+                            to: 24
+                            value: backend.fontSize
+                            onModified: function(value) { backend.setFontSize(value) }
                         }
                         // The spacer keeps the drawing tools together on the
                         // right instead of letting them spread over the row.
