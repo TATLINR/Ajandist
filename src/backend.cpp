@@ -95,7 +95,8 @@ void Backend::goToday() {
 }
 
 void Backend::setPageType(const QString &type) {
-    if (type != "agenda" && type != "lines" && type != "dots" && type != "blank")
+    if (type != "agenda" && type != "lines" && type != "grid" && type != "dots"
+        && type != "blank")
         return;
     if (type == m_pageType)
         return;

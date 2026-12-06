@@ -35,9 +35,10 @@ ApplicationWindow {
     readonly property color spineBottom: darkPage ? "#1c1c1c" : "#c3b69f"
     readonly property color spineLine: darkPage ? "#3a3a3a" : "#b9aa91"
     readonly property string grainColor: darkPage ? "rgba(255,255,255,0.030)" : "rgba(120,100,70,0.035)"
-    readonly property var pageTypes: ["agenda", "lines", "dots", "blank"]
+    readonly property var pageTypes: ["agenda", "lines", "grid", "dots", "blank"]
     readonly property var styleIds: ["plain", "book", "hand", "cursive", "print", "news", "typewriter", "mono"]
-    readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Dots"), qsTr("Blank")]
+    readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Grid"),
+                                          qsTr("Dots"), qsTr("Blank")]
     readonly property var styleNames: [qsTr("Plain"), qsTr("Book"), qsTr("Handwriting"),
                                        qsTr("Cursive"), qsTr("Print"), qsTr("Newspaper"),
                                        qsTr("Typewriter"), qsTr("Mono")]

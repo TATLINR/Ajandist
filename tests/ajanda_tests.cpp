@@ -71,6 +71,21 @@ private slots:
         QCOMPARE(backend.fontStyle(), QString("mono"));
     }
 
+    void gridPageTypeIsAccepted()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.setPageType("grid");
+            QCOMPARE(backend.pageType(), QString("grid"));
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.pageType(), QString("grid"));
+        reopened.setPageType("not-a-page");
+        QCOMPARE(reopened.pageType(), QString("grid"));
+    }
+
     void strokesStayOnTheirPage()
     {
         QTemporaryDir dir;

@@ -11,6 +11,16 @@ Item {
     property real noteX: 24
     property real noteY: 24
 
+    // Patterns offered by the notes page itself in the open-book view, where
+    // the toolbar hides the page selector. "agenda" shows a plain sheet.
+    readonly property var patternIds: ["lines", "grid", "dots", "blank"]
+    readonly property var patternNames: [qsTr("Lines"), qsTr("Grid"),
+                                         qsTr("Dots"), qsTr("Blank")]
+    readonly property int patternIndex: {
+        const i = patternIds.indexOf(backend.pageType)
+        return i >= 0 ? i : patternIds.indexOf("blank")
+    }
+
     // The ruling follows the real text line height, so every written line sits
     // on a line instead of floating above the first one at the top of the page.
     readonly property bool ruled: backend.pageType === "lines"
@@ -65,6 +75,24 @@ Item {
                         ctx.arc(x, y, 1.2, 0, 2 * Math.PI)
                         ctx.fill()
                     }
+            } else if (backend.pageType === "grid") {
+                // Squared paper: even 32 px cells that start where the writing
+                // margins do, so the first line sits inside the grid.
+                const step = 32
+                ctx.globalAlpha = 0.65
+                for (let x = 24; x < width - 20; x += step) {
+                    ctx.beginPath()
+                    ctx.moveTo(x, 24)
+                    ctx.lineTo(x, height - 24)
+                    ctx.stroke()
+                }
+                for (let y = 24; y < height - 24; y += step) {
+                    ctx.beginPath()
+                    ctx.moveTo(24, y)
+                    ctx.lineTo(width - 24, y)
+                    ctx.stroke()
+                }
+                ctx.globalAlpha = 1
             }
         }
         Component.onCompleted: requestPaint()
@@ -111,6 +139,40 @@ Item {
             notePage.noteY = notePage.alignedTop(mouse.y)
             noteEdit.forceActiveFocus()
         }
+    }
+
+    // In the open book the toolbar has no page selector, so the notes page
+    // carries its own shape picker: lined, squared, dotted or plain.
+    SmallComboBox {
+        id: patternBox
+        objectName: "notePatternBox"
+        visible: win.spread
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 10
+        anchors.rightMargin: 10
+        width: 104
+        z: 4
+        model: notePage.patternNames
+        currentIndex: 0
+        Material.foreground: win.ink
+        ToolTip.visible: hovered
+        ToolTip.text: qsTr("Page shape")
+        background: Rectangle {
+            color: win.darkPage ? "#1f1f1f" : "#e9dfcc"
+            border.color: win.rule
+            border.width: 1
+            radius: 3
+        }
+        // Keep the label in step with the saved page even after the user picks
+        // a value, which would otherwise break a plain currentIndex binding.
+        Binding {
+            target: patternBox
+            property: "currentIndex"
+            value: notePage.patternIndex
+            restoreMode: Binding.RestoreNone
+        }
+        onActivated: function(index) { backend.setPageType(notePage.patternIds[index]) }
     }
 
     Connections {
