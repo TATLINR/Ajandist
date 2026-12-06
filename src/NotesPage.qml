@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
-import QtQuick.Layouts
 
 Item {
     id: notePage
@@ -11,20 +10,6 @@ Item {
     // TextArea click/selection behaviour takes over again.
     property real noteX: 24
     property real noteY: 24
-
-    // In the open book the shape picker sits in a slim header at the top of
-    // the page, so it never covers the first line of writing.
-    readonly property int headerInset: win.spread ? 38 : 0
-
-    // Patterns offered by the notes page itself in the open-book view, where
-    // the toolbar hides the page selector. "agenda" shows a plain sheet.
-    readonly property var patternIds: ["lines", "grid", "dots", "blank"]
-    readonly property var patternNames: [qsTr("Lines"), qsTr("Grid"),
-                                         qsTr("Dots"), qsTr("Blank")]
-    readonly property int patternIndex: {
-        const i = patternIds.indexOf(backend.pageType)
-        return i >= 0 ? i : patternIds.indexOf("blank")
-    }
 
     // The ruling follows the real text line height, so every written line sits
     // on a line instead of floating above the first one at the top of the page.
@@ -43,7 +28,7 @@ Item {
     }
 
     function alignedTop(y) {
-        return Math.max(12, Math.min(y, height - 40 - headerInset))
+        return Math.max(12, Math.min(y, height - 40))
     }
 
     function resetAnchor() {
@@ -111,7 +96,7 @@ Item {
         anchors.fill: parent
         leftPadding: notePage.noteX
         rightPadding: 24
-        topPadding: notePage.noteY + notePage.headerInset
+        topPadding: notePage.noteY
         bottomPadding: 24
         text: backend.pageText
         wrapMode: TextArea.Wrap
@@ -141,56 +126,8 @@ Item {
         enabled: noteEdit.text.trim() === ""
         onClicked: function(mouse) {
             notePage.noteX = Math.max(12, Math.min(mouse.x, width - 80))
-            notePage.noteY = notePage.alignedTop(mouse.y - notePage.headerInset)
+            notePage.noteY = notePage.alignedTop(mouse.y)
             noteEdit.forceActiveFocus()
-        }
-    }
-
-    // In the open book the toolbar has no page selector, so the notes page
-    // carries its own shape picker: lined, squared, dotted or plain. It sits
-    // centred in a slim header at the top so it never covers the writing.
-    RowLayout {
-        id: patternHeader
-        objectName: "notePatternHeader"
-        visible: win.spread
-        anchors.top: parent.top
-        anchors.topMargin: 7
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 6
-        z: 4
-
-        Label {
-            text: qsTr("Page shape")
-            color: win.inkSoft
-            font.pixelSize: 11
-            Layout.alignment: Qt.AlignVCenter
-        }
-
-        SmallComboBox {
-            id: patternBox
-            objectName: "notePatternBox"
-            Layout.preferredWidth: 104
-            Layout.alignment: Qt.AlignVCenter
-            model: notePage.patternNames
-            currentIndex: 0
-            Material.foreground: win.ink
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Page shape")
-            background: Rectangle {
-                color: win.darkPage ? "#1f1f1f" : "#e9dfcc"
-                border.color: win.rule
-                border.width: 1
-                radius: 3
-            }
-            // Keep the label in step with the saved page even after the user
-            // picks a value, which would otherwise break a plain binding.
-            Binding {
-                target: patternBox
-                property: "currentIndex"
-                value: notePage.patternIndex
-                restoreMode: Binding.RestoreNone
-            }
-            onActivated: function(index) { backend.setPageType(notePage.patternIds[index]) }
         }
     }
 

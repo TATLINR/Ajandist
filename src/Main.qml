@@ -36,6 +36,15 @@ ApplicationWindow {
     readonly property color spineLine: darkPage ? "#3a3a3a" : "#b9aa91"
     readonly property string grainColor: darkPage ? "rgba(255,255,255,0.030)" : "rgba(120,100,70,0.035)"
     readonly property var pageTypes: ["agenda", "lines", "grid", "dots", "blank"]
+    // The top bar carries the shape picker next to the pen in the open book,
+    // where the toolbar's own page selector is hidden.
+    readonly property var shapeTypes: ["lines", "grid", "dots", "blank"]
+    readonly property var shapeNames: [qsTr("Lines"), qsTr("Grid"),
+                                       qsTr("Dots"), qsTr("Blank")]
+    readonly property int shapeIndex: {
+        const i = shapeTypes.indexOf(backend.pageType)
+        return i >= 0 ? i : shapeTypes.indexOf("blank")
+    }
     readonly property var styleIds: ["plain", "book", "hand", "cursive", "print", "news", "typewriter", "mono"]
     readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Grid"),
                                           qsTr("Dots"), qsTr("Blank")]
@@ -279,6 +288,30 @@ ApplicationWindow {
                             }
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Draw")
+                        }
+                        // Page shape right beside the pen: in the open book the
+                        // second-row page selector is hidden, so the notes page
+                        // keeps its pattern control up here instead.
+                        SmallComboBox {
+                            id: noteShapeBox
+                            objectName: "noteShapeBox"
+                            visible: win.spread
+                            Layout.preferredWidth: 104
+                            Layout.alignment: Qt.AlignVCenter
+                            model: win.shapeNames
+                            currentIndex: 0
+                            Material.foreground: "#f2eadb"
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Page shape")
+                            Binding {
+                                target: noteShapeBox
+                                property: "currentIndex"
+                                value: win.shapeIndex
+                                restoreMode: Binding.RestoreNone
+                            }
+                            onActivated: function(index) {
+                                backend.setPageType(win.shapeTypes[index])
+                            }
                         }
                         SmallToolButton {
                             text: win.darkPage ? "☀" : "☾"
