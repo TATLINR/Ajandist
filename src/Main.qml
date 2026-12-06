@@ -261,18 +261,6 @@ ApplicationWindow {
                         }
 
                         SmallToolButton {
-                            text: "♪"
-                            checkable: true
-                            checked: backend.soundEnabled
-                            onClicked: {
-                                backend.setSoundEnabled(checked)
-                                if (checked)
-                                    backend.playPageSound()
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Sound")
-                        }
-                        SmallToolButton {
                             id: penToolButton
                             objectName: "penToolButton"
                             text: "✎"
@@ -314,24 +302,18 @@ ApplicationWindow {
                             }
                         }
                         SmallToolButton {
-                            text: win.darkPage ? "☀" : "☾"
-                            checkable: true
-                            checked: win.darkPage
-                            onClicked: win.darkPage = checked
+                            id: settingsButton
+                            objectName: "settingsButton"
+                            text: "⚙"
+                            onClicked: settingsMenu.opened ? settingsMenu.close() : settingsMenu.open()
                             ToolTip.visible: hovered
-                            ToolTip.text: win.darkPage ? qsTr("Cream page") : qsTr("Dark page")
+                            ToolTip.text: qsTr("Settings")
                         }
                         SmallToolButton {
                             text: "♟"
                             onClicked: reminderDrawer.open()
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Reminders")
-                        }
-                        SmallToolButton {
-                            text: "?"
-                            onClicked: win.helpVisible = true
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Help")
                         }
                     }
 
@@ -531,6 +513,164 @@ ApplicationWindow {
             id: datePicker
             objectName: "datePicker"
             z: 50
+        }
+
+        // Sound, dark page and help share one small menu so the top bar stays
+        // short; the menu's heading names the group.
+        Popup {
+            id: settingsMenu
+            objectName: "settingsMenu"
+            width: 188
+            padding: 8
+            modal: false
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            onOpened: {
+                const p = settingsButton.mapToItem(win.contentItem,
+                                                   settingsButton.width,
+                                                   settingsButton.height)
+                x = Math.max(8, Math.min(p.x - width, win.width - width - 8))
+                y = p.y + 4
+            }
+            background: Rectangle {
+                color: win.chrome
+                border.color: theme.accent
+                radius: Math.min(6, theme.radius)
+            }
+            contentItem: ColumnLayout {
+                spacing: 2
+
+                Label {
+                    Layout.leftMargin: 8
+                    Layout.topMargin: 2
+                    Layout.bottomMargin: 4
+                    text: qsTr("Settings")
+                    color: "#f2eadb"
+                    font.bold: true
+                    font.pixelSize: 13
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: win.rule
+                    opacity: 0.45
+                }
+
+                Item {
+                    objectName: "settingsSound"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 4
+                        color: soundMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        Label { text: "♪"; color: "#f2eadb"; font.pixelSize: 14 }
+                        Label {
+                            text: qsTr("Sound")
+                            color: "#f2eadb"
+                            font.pixelSize: 12
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: backend.soundEnabled ? "✓" : ""
+                            color: theme.accent
+                            font.pixelSize: 13
+                        }
+                    }
+                    MouseArea {
+                        id: soundMouse
+                        objectName: "settingsSoundMouse"
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            const on = !backend.soundEnabled
+                            backend.setSoundEnabled(on)
+                            if (on)
+                                backend.playPageSound()
+                        }
+                    }
+                }
+
+                Item {
+                    objectName: "settingsDark"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 4
+                        color: darkMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        Label {
+                            text: win.darkPage ? "☀" : "☾"
+                            color: "#f2eadb"
+                            font.pixelSize: 14
+                        }
+                        Label {
+                            text: qsTr("Dark page")
+                            color: "#f2eadb"
+                            font.pixelSize: 12
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: win.darkPage ? "✓" : ""
+                            color: theme.accent
+                            font.pixelSize: 13
+                        }
+                    }
+                    MouseArea {
+                        id: darkMouse
+                        objectName: "settingsDarkMouse"
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: win.darkPage = !win.darkPage
+                    }
+                }
+
+                Item {
+                    objectName: "settingsHelp"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 4
+                        color: helpMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        Label { text: "?"; color: "#f2eadb"; font.pixelSize: 14 }
+                        Label {
+                            text: qsTr("Help")
+                            color: "#f2eadb"
+                            font.pixelSize: 12
+                            Layout.fillWidth: true
+                        }
+                    }
+                    MouseArea {
+                        id: helpMouse
+                        objectName: "settingsHelpMouse"
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            settingsMenu.close()
+                            win.helpVisible = true
+                        }
+                    }
+                }
+            }
         }
 
         // Pen colours appear only while the ✎ button is pressed. Nothing

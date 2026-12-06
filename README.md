@@ -26,10 +26,12 @@ dilini canlı takip eder.
   kurulu olmasa da her stilde aynı görünür. Üst çubukta sayfa, stil ve boyut
   denetimleri tek satırda yan yana durur; yazı boyutu `−` / `+` düğmeleriyle
   değişir ve yazıya anında yansır.
+- **Ayarlar menüsü:** Üst çubuktaki `⚙` düğmesi `Ayarlar` başlığı altında ses,
+  koyu sayfa ve yardım seçeneklerini tek yerde toplar; araç çubuğu kısa kalır.
 - **Kitap hissi:** Yumuşak krem rengi kağıt, gölgeli sayfa kenarı, serif yazı
-  (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üstteki
-  `☾` düğmesiyle aynı sayfa gerçek siyah bir koyu sayfaya döner, `☀` ile krem
-  geri gelir.
+  (varsayılan: Kitap) ve sayfa değişiminde hafif bir çevirme hareketi. Üst
+  çubuktaki `⚙` ayarlar menüsünden `Koyu sayfa` seçilerek aynı sayfa gerçek
+  siyah bir koyu sayfaya döner; seçim kaldırılınca krem geri gelir.
 - **Bölünmüş ekran:** 900 px altında üst çubuk sıkışır, çizim araçları kendi
   satırına geçer ve sayfa kenar boşlukları küçülür. Pencere 560×460'ya kadar
   küçültülebilir ve açılışta ekrandan büyük açılmaz. Ajanda satırları yazı
@@ -43,8 +45,8 @@ dilini canlı takip eder.
 - **Sayfa sesi:** Gün değiştirildiğinde çok yumuşak bir kitap sayfası çevirme
   sesi çalınır: geniş, alçak bir kağıt fırçası ve çok hafif bir köşe kalkışı.
   Müzikal nota, keskin hışırtı veya belirgin vuruş yoktur.
-  Sessize almak için üst çubuktaki `♪` düğmesine basın. Ses dosyası uygulama
-  tarafından üretilir, indirilen bir dosya yoktur.
+  Sessize almak için üst çubuktaki `⚙` ayarlar menüsündeki `Ses` satırını
+  kullanın. Ses dosyası uygulama tarafından üretilir, indirilen bir dosya yoktur.
 - **Çizim:** `✎` ile çizim modunu açın, fareyle veya dokunarak çizin. Çizgiler
   aynı sayfanın üzerinde görünür, yeniden boyutlandırınca ölçeklenir ve kapanıp
   açıldığında korunur. Ekranda renk noktası kalmaz: `✎` düğmesine tıklayınca
