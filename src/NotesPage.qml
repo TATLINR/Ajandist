@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Layouts
 
 Item {
     id: notePage
@@ -10,6 +11,10 @@ Item {
     // TextArea click/selection behaviour takes over again.
     property real noteX: 24
     property real noteY: 24
+
+    // In the open book the shape picker sits in a slim header at the top of
+    // the page, so it never covers the first line of writing.
+    readonly property int headerInset: win.spread ? 38 : 0
 
     // Patterns offered by the notes page itself in the open-book view, where
     // the toolbar hides the page selector. "agenda" shows a plain sheet.
@@ -38,7 +43,7 @@ Item {
     }
 
     function alignedTop(y) {
-        return Math.max(12, Math.min(y, height - 40))
+        return Math.max(12, Math.min(y, height - 40 - headerInset))
     }
 
     function resetAnchor() {
@@ -106,7 +111,7 @@ Item {
         anchors.fill: parent
         leftPadding: notePage.noteX
         rightPadding: 24
-        topPadding: notePage.noteY
+        topPadding: notePage.noteY + notePage.headerInset
         bottomPadding: 24
         text: backend.pageText
         wrapMode: TextArea.Wrap
@@ -117,7 +122,7 @@ Item {
         font.pixelSize: win.textSize
         // Material floats a non-empty placeholder above the writing, which
         // overlapped the first lines. Drop the hint as soon as there is text.
-        placeholderText: noteEdit.text.length === 0 ? qsTr("Your note...") : ""
+        placeholderText: noteEdit.text.length === 0 ? qsTr("Your note") : ""
         background: Rectangle { color: "transparent" }
         onTextChanged: {
             if (text !== backend.pageText)
@@ -136,43 +141,57 @@ Item {
         enabled: noteEdit.text.trim() === ""
         onClicked: function(mouse) {
             notePage.noteX = Math.max(12, Math.min(mouse.x, width - 80))
-            notePage.noteY = notePage.alignedTop(mouse.y)
+            notePage.noteY = notePage.alignedTop(mouse.y - notePage.headerInset)
             noteEdit.forceActiveFocus()
         }
     }
 
     // In the open book the toolbar has no page selector, so the notes page
-    // carries its own shape picker: lined, squared, dotted or plain.
-    SmallComboBox {
-        id: patternBox
-        objectName: "notePatternBox"
+    // carries its own shape picker: lined, squared, dotted or plain. It sits
+    // centred in a slim header at the top so it never covers the writing.
+    RowLayout {
+        id: patternHeader
+        objectName: "notePatternHeader"
         visible: win.spread
         anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: 10
-        anchors.rightMargin: 10
-        width: 104
+        anchors.topMargin: 7
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 6
         z: 4
-        model: notePage.patternNames
-        currentIndex: 0
-        Material.foreground: win.ink
-        ToolTip.visible: hovered
-        ToolTip.text: qsTr("Page shape")
-        background: Rectangle {
-            color: win.darkPage ? "#1f1f1f" : "#e9dfcc"
-            border.color: win.rule
-            border.width: 1
-            radius: 3
+
+        Label {
+            text: qsTr("Page shape")
+            color: win.inkSoft
+            font.pixelSize: 11
+            Layout.alignment: Qt.AlignVCenter
         }
-        // Keep the label in step with the saved page even after the user picks
-        // a value, which would otherwise break a plain currentIndex binding.
-        Binding {
-            target: patternBox
-            property: "currentIndex"
-            value: notePage.patternIndex
-            restoreMode: Binding.RestoreNone
+
+        SmallComboBox {
+            id: patternBox
+            objectName: "notePatternBox"
+            Layout.preferredWidth: 104
+            Layout.alignment: Qt.AlignVCenter
+            model: notePage.patternNames
+            currentIndex: 0
+            Material.foreground: win.ink
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Page shape")
+            background: Rectangle {
+                color: win.darkPage ? "#1f1f1f" : "#e9dfcc"
+                border.color: win.rule
+                border.width: 1
+                radius: 3
+            }
+            // Keep the label in step with the saved page even after the user
+            // picks a value, which would otherwise break a plain binding.
+            Binding {
+                target: patternBox
+                property: "currentIndex"
+                value: notePage.patternIndex
+                restoreMode: Binding.RestoreNone
+            }
+            onActivated: function(index) { backend.setPageType(notePage.patternIds[index]) }
         }
-        onActivated: function(index) { backend.setPageType(notePage.patternIds[index]) }
     }
 
     Connections {

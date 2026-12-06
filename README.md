@@ -16,9 +16,10 @@ dilini canlı takip eder.
 ## Özellikler
 
 - **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Kareli,
-  Noktalı, Boş. Açık kitap görünümünde sağdaki not sayfasının sağ üst köşesinde
-  kendi `Çizgili / Kareli / Noktalı / Düz` seçicisi vardır; böylece not
-  sayfasının deseni doğrudan yazının yanından değiştirilir.
+  Noktalı, Boş. Açık kitap görünümünde sağdaki not sayfasının üst ortasında
+  `Sayfa şekli` etiketiyle birlikte kendi `Çizgili / Kareli / Noktalı / Boş`
+  seçicisi vardır; böylece not sayfasının deseni doğrudan sayfanın üstünden
+  değiştirilir.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Bitişik, Baskı, Gazete, Daktilo ve
   Tek Aralıklı; boyut 11–24 arası ayarlanır. Stil ve boyut sayfaya göre
   kaydedilir. Yazı tipleri uygulamanın içinde gelir (Caveat, Dancing Script,
