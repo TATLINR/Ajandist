@@ -1,6 +1,8 @@
-# Ajanda
+<p align="center"><img src="pkgbuild/ajandist.png" width="144" alt="Ajandist logosu"></p>
 
-![Ajanda penceresi](preview.png)
+# Ajandist
+
+![Ajandist penceresi](preview.png)
 
 Koyu sayfa: ![Koyu sayfa](preview-dark.png)
 
@@ -61,7 +63,7 @@ dilini canlı takip eder.
   o noktadan başlar. Sayfaya bir şeyler yazdıktan sonra normal metin kutusu
   davranışı geri gelir; gün veya sayfa değiştirince başlangıç noktası sıfırlanır.
   Çizgili sayfada yazı satırları gerçek metin yüksekliğine göre çizilen
-  çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz. “Notunuz...”
+  çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz. “Notunuz”
   ipucu yazı başlayınca kaybolur, böylece metnin üstüne binmez.
 - **Yazı renkleri:** Stil menüsünün yanındaki `Renkler` düğmesi, yazı rengi
   paletini hemen altında açar. Seçilen renk sayfaya kaydedilir; ilk renk kağıdın
@@ -70,7 +72,8 @@ dilini canlı takip eder.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar
-  `~/.local/share/ajanda/` altına JSON olarak yazılır.
+  `~/.local/share/ajandist/` altına JSON olarak yazılır. Eski `Ajanda`
+  sürümünün verileri ilk açılışta bu klasöre taşınır.
 
 ## Kısayollar
 
@@ -98,6 +101,6 @@ bin/install   # makepkg -fsi, uygulamayı menüye kurar
 Ajanslar için ekransız komutlar:
 
 ```sh
-ajanda list --json     # sayfa tarihleri ve hatırlatıcılar
-ajanda export --json   # tüm veriler
+ajandist list --json     # sayfa tarihleri ve hatırlatıcılar
+ajandist export --json   # tüm veriler
 ```

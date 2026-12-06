@@ -19,5 +19,6 @@
         <file alias="fonts/PatrickHand.ttf">fonts/PatrickHand.ttf</file>
         <file alias="fonts/PlayfairDisplay.ttf">fonts/PlayfairDisplay.ttf</file>
         <file alias="fonts/CourierPrime.ttf">fonts/CourierPrime.ttf</file>
+        <file alias="icons/ajandist.png">icons/ajandist.png</file>
     </qresource>
 </RCC>

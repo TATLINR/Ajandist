@@ -5,7 +5,7 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 mkdir -p "$ROOT/build"
 cd "$ROOT/build"
 
-qmake6 "$ROOT/ajanda.pro"
+qmake6 "$ROOT/ajandist.pro"
 make -j"$(nproc)"
 
-echo "Built $ROOT/build/ajanda"
+echo "Built $ROOT/build/ajandist"

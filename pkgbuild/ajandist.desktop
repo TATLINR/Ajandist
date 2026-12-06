@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ajandist
+Name[tr]=Ajandist
+Comment=Dated planner with styled writing, drawings and reminders
+Comment[tr]=Stilli yazı, çizim ve hatırlatıcılarla günlük planlayıcı
+Exec=ajandist %f
+Icon=ajandist
+Terminal=false
+Categories=Utility;
+StartupWMClass=ajandist

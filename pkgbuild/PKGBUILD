@@ -1,4 +1,4 @@
-pkgname=ajanda
+pkgname=ajandist
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Dated planner with styled writing, drawings and reminders'
@@ -16,11 +16,17 @@ build() {
 
 package() {
   cd "$startdir/.."
-  install -Dm755 build/ajanda "$pkgdir/usr/bin/ajanda"
+  install -Dm755 build/ajandist "$pkgdir/usr/bin/ajandist"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   for license in src/fonts/OFL-*.txt; do
     install -Dm644 "$license" "$pkgdir/usr/share/licenses/$pkgname/fonts/$(basename "$license")"
   done
-  install -Dm644 "$startdir/ajanda.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/ajanda.svg"
-  install -Dm644 "$startdir/ajanda.desktop" "$pkgdir/usr/share/applications/ajanda.desktop"
+  install -Dm644 "$startdir/ajandist.png" \
+    "$pkgdir/usr/share/icons/hicolor/1024x1024/apps/ajandist.png"
+  for size in 32 48 64 128 256; do
+    install -Dm644 "$startdir/icons/ajandist-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/ajandist.png"
+  done
+  install -Dm644 "$startdir/ajandist.desktop" \
+    "$pkgdir/usr/share/applications/ajandist.desktop"
 }

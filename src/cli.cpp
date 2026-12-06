@@ -12,14 +12,14 @@ int runCli(const QStringList &args, const Backend &backend) {
     if (args.isEmpty())
         return 1;
     if (args.first() == "help") {
-        out << "Usage: ajanda <command> [options]\n"
+        out << "Usage: ajandist <command> [options]\n"
                "  export --json   Print every page, drawing and reminder as JSON\n"
                "  list --json     Print the list of page dates and reminders\n"
                "  help            Show this help\n";
         return 0;
     }
     if (!args.contains("--json")) {
-        err << "ajanda: this command needs --json\n";
+        err << "ajandist: this command needs --json\n";
         return 1;
     }
 
@@ -38,6 +38,6 @@ int runCli(const QStringList &args, const Backend &backend) {
         return 0;
     }
 
-    err << "ajanda: unknown command '" << args.first() << "'\n";
+    err << "ajandist: unknown command '" << args.first() << "'\n";
     return 1;
 }

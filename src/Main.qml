@@ -10,7 +10,7 @@ ApplicationWindow {
     minimumWidth: 560
     minimumHeight: 460
     visible: true
-    title: qsTr("Planner")
+    title: "Ajandist"
     color: win.chrome
 
     Material.theme: Material.Dark

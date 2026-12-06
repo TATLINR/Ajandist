@@ -270,7 +270,7 @@ void Backend::notify(const QString &title) {
     QDBusMessage message = QDBusMessage::createMethodCall(
         "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
         "org.freedesktop.Notifications", "Notify");
-    message << QString("ajanda") << quint32(0) << QString("ajanda")
+    message << QString("ajandist") << quint32(0) << QString("ajandist")
             << tr("Reminder") << title << QStringList() << QVariantMap() << qint32(-1);
     QDBusConnection::sessionBus().call(message, QDBus::NoBlock);
 }

@@ -1,10 +1,14 @@
-// ajanda — a dated planner with styled writing, drawings and reminders.
+// Ajandist — a dated planner with styled writing, drawings and reminders.
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QStandardPaths>
 #include <QUrl>
 
 #include "backend.h"
@@ -12,6 +16,38 @@
 #include "fonts.h"
 #include "theme.h"
 #include "translator.h"
+
+namespace {
+void copyMissingFiles(const QString &from, const QString &to) {
+    const QDir source(from);
+    if (!source.exists())
+        return;
+    QDir().mkpath(to);
+    const QFileInfoList entries =
+        source.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo &entry : entries) {
+        const QString target = to + QLatin1Char('/') + entry.fileName();
+        if (entry.isDir())
+            copyMissingFiles(entry.absoluteFilePath(), target);
+        else if (!QFile::exists(target))
+            QFile::copy(entry.absoluteFilePath(), target);
+    }
+}
+
+// The app used to be called ajanda; carry its pages and reminders over the
+// first time Ajandist starts so the rename never loses the user's notes.
+void migrateLegacyData() {
+    const QString dataDir =
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString legacyDir =
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/ajanda");
+    if (dataDir == legacyDir
+        || QFile::exists(dataDir + QStringLiteral("/pages.json")))
+        return;
+    copyMissingFiles(legacyDir, dataDir);
+}
+} // namespace
 
 int main(int argc, char *argv[]) {
     QStringList args;
@@ -23,13 +59,18 @@ int main(int argc, char *argv[]) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("ajanda");
+    app.setApplicationName("ajandist");
     app.setApplicationVersion("0.1.0");
 
-    // Matches the window to ajanda.desktop, so the compositor (Wayland app_id)
-    // and the launcher pick up the installed icon.
-    app.setDesktopFileName("ajanda");
-    app.setWindowIcon(QIcon::fromTheme("ajanda"));
+    // Matches the window to ajandist.desktop, so the compositor (Wayland
+    // app_id) and the launcher pick up the installed icon.
+    app.setDesktopFileName("ajandist");
+    QIcon appIcon = QIcon::fromTheme("ajandist");
+    if (appIcon.isNull())
+        appIcon = QIcon(":/icons/ajandist.png");
+    app.setWindowIcon(appIcon);
+
+    migrateLegacyData();
 
     // The writing styles must work on machines without these families, so the
     // fonts travel inside the binary and are registered before any QML loads.
