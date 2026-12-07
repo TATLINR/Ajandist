@@ -34,6 +34,83 @@ private slots:
         QVERIFY(backend.textColor().isEmpty());
     }
 
+    void coverPageIsFirstAndPersists()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QVERIFY(backend.coverMode());
+            const QString initialYear = backend.coverYear();
+            QCOMPARE(initialYear.size(), 4);
+            backend.setCoverField("coverYear", "20");
+            QCOMPARE(backend.coverYear(), initialYear);
+            backend.setCoverField("coverYear", "20a6");
+            QCOMPARE(backend.coverYear(), initialYear);
+            backend.setCoverField("coverYear", "2099");
+            QCOMPARE(backend.coverYear(), QString("2099"));
+
+            backend.setCoverField("coverOwner", QString(40, 'a'));
+            QCOMPARE(backend.coverOwner().size(), 30);
+            backend.setCoverField("coverOwner", "İlknur");
+            backend.setCoverField("coverTheme", "Sakinlik");
+            backend.setCoverField("coverNote", "Hatırla");
+            backend.setCoverField("unknown", "yok");
+
+            backend.stepDay(-1);
+            QVERIFY(backend.coverMode());
+            backend.stepDay(1);
+            QVERIFY(!backend.coverMode());
+            backend.showCover();
+            QVERIFY(backend.coverMode());
+            backend.goToday();
+            QVERIFY(!backend.coverMode());
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        QVERIFY(reopened.coverMode());
+        QCOMPARE(reopened.coverOwner(), QString("İlknur"));
+        QCOMPARE(reopened.coverTheme(), QString("Sakinlik"));
+        QCOMPARE(reopened.coverNote(), QString("Hatırla"));
+        QVERIFY(QFile::exists(dir.path() + "/cover.json"));
+        QVERIFY(!reopened.pageDates().contains("cover"));
+        QVERIFY(reopened.exportJson().contains("\"cover\""));
+    }
+
+    void plannerStaysInsideSelectedYear()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.setCoverField("coverYear", "2030");
+        QCOMPARE(backend.date(), QString("2030-01-01"));
+
+        backend.openNotebook();
+        QVERIFY(!backend.coverMode());
+        QCOMPARE(backend.date(), QString("2030-01-01"));
+
+        // Going back from 1 January returns to the cover page.
+        backend.stepDay(-1);
+        QVERIFY(backend.coverMode());
+        QCOMPARE(backend.date(), QString("2030-01-01"));
+
+        backend.openNotebook();
+        QCOMPARE(backend.date(), QString("2030-01-01"));
+
+        // The last day cannot roll over into the next year.
+        backend.setDate("2030-12-31");
+        backend.stepDay(1);
+        QCOMPARE(backend.date(), QString("2030-12-31"));
+
+        // A date before the selected year goes back to the cover.
+        backend.setDate("2029-12-31");
+        QVERIFY(backend.coverMode());
+
+        // Today is clamped into the selected year.
+        backend.openNotebook();
+        backend.goToday();
+        QVERIFY(!backend.coverMode());
+        QCOMPARE(QDate::fromString(backend.date(), Qt::ISODate).year(), 2030);
+    }
+
     void styleAndPageTypePersist()
     {
         QTemporaryDir dir;
@@ -89,9 +166,11 @@ private slots:
     void strokesStayOnTheirPage()
     {
         QTemporaryDir dir;
-        const QString otherDay = QDate::currentDate().addDays(1).toString(Qt::ISODate);
         {
             Backend backend(dir.path());
+            const QString day1 = backend.coverYear() + "-01-02";
+            const QString day2 = backend.coverYear() + "-01-03";
+            backend.setDate(day1);
             QVariantList stroke;
             QVariantMap mark;
             mark.insert("color", "#FF0000");
@@ -99,14 +178,15 @@ private slots:
             mark.insert("points", QVariantList{0.1, 0.2, 0.3, 0.4});
             stroke << mark;
             backend.saveStrokes(stroke);
-            backend.setDate(otherDay);
+            backend.setDate(day2);
             QCOMPARE(backend.strokes().size(), 0);
         }
         Backend reopened(dir.path());
-        QCOMPARE(reopened.strokes().size(), 1);
-        reopened.setDate(otherDay);
+        const QString day1 = reopened.coverYear() + "-01-02";
+        const QString day2 = reopened.coverYear() + "-01-03";
+        reopened.setDate(day2);
         QCOMPARE(reopened.strokes().size(), 0);
-        reopened.setDate(QDate::fromString(otherDay, Qt::ISODate).addDays(-1).toString(Qt::ISODate));
+        reopened.setDate(day1);
         QCOMPARE(reopened.strokes().size(), 1);
         QCOMPARE(reopened.strokes().at(0).toMap().value("color").toString(), QString("#FF0000"));
     }

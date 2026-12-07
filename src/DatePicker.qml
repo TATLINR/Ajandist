@@ -19,6 +19,8 @@ Popup {
     }
 
     property var shown: new Date()
+    property int shownYear: shown.getFullYear()
+    property int shownMonth: shown.getMonth()
 
     function isoOf(date) {
         return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
@@ -27,20 +29,30 @@ Popup {
 
     function openFor(value) {
         const parts = value.split("-")
-        shown = new Date(Number(parts[0]), Number(parts[1]) - 1, 1)
+        const year = Number(backend.coverYear)
+        // The picker always opens inside the year chosen on the cover.
+        const month = Number(parts[0]) === year ? Number(parts[1]) - 1 : 0
+        shown = new Date(year, month, 1)
         open()
     }
 
-    function shiftMonth(delta) {
-        shown = new Date(shown.getFullYear(), shown.getMonth() + delta, 1)
+    function canShift(delta) {
+        const next = new Date(shownYear, shownMonth + delta, 1)
+        return next.getFullYear() === Number(backend.coverYear)
     }
 
-    function cellDate(index) {
-        const first = new Date(shown.getFullYear(), shown.getMonth(), 1)
+    function shiftMonth(delta) {
+        if (!canShift(delta))
+            return
+        shown = new Date(shownYear, shownMonth + delta, 1)
+    }
+
+    function cellDate(index, year, month) {
+        const first = new Date(year, month, 1)
         const offset = (first.getDay() + 6) % 7 // Monday first
         const day = index - offset + 1
-        const last = new Date(shown.getFullYear(), shown.getMonth() + 1, 0).getDate()
-        return day < 1 || day > last ? null : new Date(shown.getFullYear(), shown.getMonth(), day)
+        const last = new Date(year, month + 1, 0).getDate()
+        return day < 1 || day > last ? null : new Date(year, month, day)
     }
 
     ColumnLayout {
@@ -50,17 +62,19 @@ Popup {
 
         RowLayout {
             Layout.fillWidth: true
-            SmallToolButton { text: "◀"; onClicked: picker.shiftMonth(-1) }
+            SmallToolButton { text: "◀"; enabled: picker.canShift(-1); onClicked: picker.shiftMonth(-1) }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: Qt.locale().monthName(picker.shown.getMonth() + 1, Locale.LongFormat) + " " + picker.shown.getFullYear()
+                // Locale.monthName counts months from zero, so shownMonth maps
+                // straight to Ocak..Aralık without shifting a month ahead.
+                text: Qt.locale().monthName(picker.shownMonth, Locale.LongFormat) + " " + picker.shownYear
                 color: "#f2eadb"
                 font.family: "Noto Serif, Liberation Serif"
                 font.pixelSize: 16
                 font.bold: true
             }
-            SmallToolButton { text: "▶"; onClicked: picker.shiftMonth(1) }
+            SmallToolButton { text: "▶"; enabled: picker.canShift(1); onClicked: picker.shiftMonth(1) }
         }
 
         Row {
@@ -89,24 +103,27 @@ Popup {
                 delegate: Item {
                     width: (picker.width - 40) / 7
                     height: 36
-                    property var day: picker.cellDate(index)
+                    property var day: picker.cellDate(index, picker.shownYear, picker.shownMonth)
+                    property bool inYear: day !== null &&
+                                          day.getFullYear() === Number(backend.coverYear)
 
                     Rectangle {
                         anchors.fill: parent
                         radius: 4
                         color: day && picker.isoOf(day) === backend.date ? "#8a6a4a" : "transparent"
-                        border.color: day && picker.isoOf(day) === Qt.formatDate(new Date(), "yyyy-MM-dd")
+                        border.color: inYear && picker.isoOf(day) === Qt.formatDate(new Date(), "yyyy-MM-dd")
                                       ? theme.accent : "transparent"
                         border.width: 1
                     }
                     Label {
                         anchors.centerIn: parent
                         text: day ? day.getDate() : ""
+                        opacity: inYear ? 1 : 0.28
                         color: day && picker.isoOf(day) === backend.date ? "#fff6e4" : "#e6ddcc"
                     }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: day !== null
+                        enabled: day !== null && inYear
                         onClicked: {
                             backend.setDate(picker.isoOf(day))
                             picker.close()

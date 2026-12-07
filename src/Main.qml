@@ -118,7 +118,9 @@ ApplicationWindow {
     // A narrow window keeps the familiar single sheet and its page selector.
     readonly property bool spread: width >= 1400
     readonly property bool compact: width < 900
-    property QtObject activeCanvas: spread ? rightSheet.canvas : singleSheet.canvas
+    property QtObject activeCanvas: backend.coverMode ? coverSheet.canvas
+                                                      : spread ? rightSheet.canvas
+                                                               : singleSheet.canvas
 
     // The chosen writing style follows every page, including new ones. Each
     // style uses a bundled font so it looks the same on every machine. Qt falls
@@ -235,14 +237,15 @@ ApplicationWindow {
     // for writing, which is the whole point of a planner.
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; onActivated: win.drawMode = !win.drawMode }
-    Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: win.eraserMode = !win.eraserMode }
+    Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; enabled: !backend.coverMode; onActivated: win.drawMode = !win.drawMode }
+    Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: win.eraserMode = !win.eraserMode }
     Shortcut { sequence: "Ctrl+Left"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(-1) }
     Shortcut { sequence: "Ctrl+Right"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(1) }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; onActivated: backend.goToday() }
+    Shortcut { sequence: "Ctrl+Home"; context: Qt.ApplicationShortcut; onActivated: backend.showCover() }
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: reminderDrawer.open() }
-    Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: activeCanvas.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode; onActivated: activeCanvas.redo() }
+    Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.redo() }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -291,6 +294,13 @@ ApplicationWindow {
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Pick a date")
                         }
+                        SmallToolButton {
+                            text: "⌂"
+                            visible: !backend.coverMode
+                            onClicked: backend.showCover()
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Cover page")
+                        }
 
                         Item {
                             Layout.fillWidth: true
@@ -305,7 +315,8 @@ ApplicationWindow {
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
-                                text: backend.longDate
+                                text: backend.coverMode ? qsTr("Cover") + " · " + backend.coverYear
+                                                        : backend.longDate
                                 color: "#f2eadb"
                                 font.family: "Noto Serif, Liberation Serif"
                                 font.bold: true
@@ -318,6 +329,7 @@ ApplicationWindow {
                             id: penToolButton
                             objectName: "penToolButton"
                             text: "✎"
+                            visible: !backend.coverMode
                             checkable: true
                             checked: win.drawMode
                             onClicked: {
@@ -337,7 +349,7 @@ ApplicationWindow {
                         SmallComboBox {
                             id: noteShapeBox
                             objectName: "noteShapeBox"
-                            visible: win.spread
+                            visible: win.spread && !backend.coverMode
                             Layout.preferredWidth: 104
                             Layout.alignment: Qt.AlignVCenter
                             model: win.shapeNames
@@ -374,6 +386,7 @@ ApplicationWindow {
                     RowLayout {
                         width: parent.width
                         height: win.compact ? 42 : 44
+                        visible: !backend.coverMode
                         spacing: win.compact ? 4 : 7
                         anchors.margins: 6
 
@@ -429,7 +442,7 @@ ApplicationWindow {
                     RowLayout {
                         width: parent.width
                         height: 40
-                        visible: win.compact
+                        visible: win.compact && !backend.coverMode
                         spacing: 4
                         anchors.margins: 6
                         Item { Layout.fillWidth: true }
@@ -458,7 +471,7 @@ ApplicationWindow {
                             id: singleSheet
                             objectName: "singleSheet"
                             anchors.fill: parent
-                            visible: !win.spread
+                            visible: !win.spread && !backend.coverMode
                             side: "single"
                             drawHere: true
                             pageSource: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
@@ -469,7 +482,7 @@ ApplicationWindow {
                             id: leftSheet
                             objectName: "leftSheet"
                             anchors.fill: parent
-                            visible: win.spread
+                            visible: win.spread && !backend.coverMode
                             side: "left"
                             pageSource: "qrc:/AgendaPage.qml"
                             onTurn: function(delta) { backend.stepDay(delta) }
@@ -480,7 +493,7 @@ ApplicationWindow {
                     Rectangle {
                         width: 14
                         height: parent.height
-                        visible: win.spread
+                        visible: win.spread && !backend.coverMode
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: win.spineBottom }
                             GradientStop { position: 0.5; color: win.spineTop }
@@ -491,7 +504,7 @@ ApplicationWindow {
                     Item {
                         width: win.spread ? (parent.width - 14) / 2 : 0
                         height: parent.height
-                        visible: win.spread
+                        visible: win.spread && !backend.coverMode
 
                         PaperSheet {
                             id: rightSheet
@@ -502,6 +515,25 @@ ApplicationWindow {
                             pageSource: "qrc:/NotesPage.qml"
                             onTurn: function(delta) { backend.stepDay(delta) }
                         }
+                    }
+                }
+
+                // The opening sheet sits above the book until the user turns
+                // forward. It is a single sheet even in the wide spread so the
+                // year and the identity card get room to breathe.
+                PaperSheet {
+                    id: coverSheet
+                    objectName: "coverSheet"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(940, parent.width - (win.compact ? 24 : 80))
+                    height: parent.height
+                    visible: backend.coverMode
+                    side: "single"
+                    drawHere: false
+                    pageSource: "qrc:/CoverPage.qml"
+                    onTurn: function(delta) {
+                        if (delta > 0)
+                            backend.openNotebook()
                     }
                 }
 
@@ -538,6 +570,14 @@ ApplicationWindow {
                         bannerText.text = title
                         banner.visible = true
                         bannerTimer.restart()
+                    }
+                    function onCoverModeChanged() {
+                        if (backend.coverMode) {
+                            win.drawMode = false
+                            win.eraserMode = false
+                            win.penPaletteOpen = false
+                            win.clearNoteSelection()
+                        }
                     }
                 }
             }

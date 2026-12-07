@@ -38,6 +38,10 @@ dilini canlı takip eder.
   satırına geçer ve sayfa kenar boşlukları küçülür. Pencere 560×460'ya kadar
   küçültülebilir ve açılışta ekrandan büyük açılmaz. Ajanda satırları yazı
   boyutuyla birlikte büyür; pencere kısaysa saat listesi kaydırılabilir.
+- **Açılış sayfası:** Uygulama her açılışta kapak sayfasıyla başlar. Ad soyad,
+  yıl gibi pratik bilgiler bir tarafta; hayat amacın, yılın hedefi ve kendine
+  notun diğer tarafta durur. Sağ ok, `Bugün` veya
+  tarih seçimi ajandaya geçer; üst çubuktaki `⌂` ya da `Ctrl+Home` kapağa döner.
 - **Geniş ekran kitabı:** Pencere 1400 px ve üzerine genişletildiğinde açık bir
   kitap görünümü olur: solda saat planı, sağda notlar ve çizim, ortada gölgeli
   sırt. Dar ekranda tek sayfa ve sayfa tipi seçimi kalır.
@@ -73,8 +77,9 @@ dilini canlı takip eder.
   dar pencerede de aynı düzen korunur.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
-- **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar
-  `~/.local/share/ajandist/` altına JSON olarak yazılır. Eski `Ajanda`
+- **Otomatik kayıt:** Yazı, çizim, hatırlatıcılar ve kapak bilgileri
+  `~/.local/share/ajandist/` altına JSON olarak yazılır; kapak ayrı bir
+  `cover.json` dosyasındadır ve günlük sayfa listesine karışmaz. Eski `Ajanda`
   sürümünün verileri ilk açılışta bu klasöre taşınır.
 
 ## Kısayollar
@@ -86,6 +91,7 @@ dilini canlı takip eder.
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Son çizgiyi geri al / yinele |
 | `Ctrl+←` / `Ctrl+→` | Önceki / sonraki gün |
 | `Ctrl+T` | Bugüne dön |
+| `Ctrl+Home` | Kapak sayfasına dön |
 | `Ctrl+N` | Yeni hatırlatıcı |
 | `F1` | Kısayolları göster |
 | `Ctrl+Q` | Çık |

@@ -3,6 +3,7 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="AgendaPage.qml">AgendaPage.qml</file>
         <file alias="NotesPage.qml">NotesPage.qml</file>
+        <file alias="CoverPage.qml">CoverPage.qml</file>
         <file alias="DrawingCanvas.qml">DrawingCanvas.qml</file>
         <file alias="PaperSheet.qml">PaperSheet.qml</file>
         <file alias="SmallToolButton.qml">SmallToolButton.qml</file>

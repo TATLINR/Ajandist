@@ -53,6 +53,7 @@
   "Ctrl+Z / Ctrl+Shift+Z — undo / redo a stroke": "Ctrl+Z / Ctrl+Shift+Z — çizgiyi geri al/yinele",
   "Ctrl+Left / Ctrl+Right — previous / next day": "Ctrl+Sol / Ctrl+Sağ — önceki/sonraki gün",
   "Ctrl+T — today": "Ctrl+T — bugün",
+  "Ctrl+Home — cover page": "Ctrl+Home — kapak sayfası",
   "Ctrl+N — new reminder": "Ctrl+N — yeni hatırlatıcı",
   "F1 — help": "F1 — yardım",
   "Ctrl+Q — quit": "Ctrl+Q — çık",
@@ -60,5 +61,16 @@
   "Close": "Kapat",
   "Reminder": "Hatırlatıcı",
   "Reminder added.": "Hatırlatıcı eklendi.",
-  "Enter a title and a valid date and time.": "Bir başlık ve geçerli bir tarih/saat girin."
+  "Enter a title and a valid date and time.": "Bir başlık ve geçerli bir tarih/saat girin.",
+  "Cover": "Kapak",
+  "Cover page": "Kapak sayfası",
+  "Full name": "Ad Soyad",
+  "Your name and surname": "Adın ve soyadın",
+  "Year": "Yıl",
+  "Identity": "Kimlik",
+  "Personal planner": "Kişisel ajandan",
+  "Use the right arrow to open the planner.": "Ajandaya geçmek için sağ oku kullan.",
+  "What is my purpose in life, what do I want?": "Hayat amacım ne, ne istiyorum?",
+  "What is your biggest goal this year?": "Bu yıl en büyük hedefin ne?",
+  "Note to myself": "Kendime not"
 }

@@ -11,6 +11,7 @@
 #include <QJsonValue>
 #include <QLocale>
 #include <QQuickTextDocument>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTextCharFormat>
@@ -85,6 +86,7 @@ QVariantList Backend::slotTexts() const {
 
 QString Backend::exportJson() const {
     QJsonObject root;
+    root.insert("cover", m_cover);
     root.insert("pages", m_pages);
     root.insert("reminders", QJsonArray::fromVariantList(m_reminders));
     return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
@@ -95,23 +97,126 @@ QStringList Backend::defaultReminder() const {
     return {when.toString("yyyy-MM-dd"), when.toString("HH:mm")};
 }
 
+QDate Backend::coverYearStart() const
+{
+    int year = m_cover.value("year").toString().toInt();
+    if (year < 2026)
+        year = QDate::currentDate().year();
+    return QDate(year, 1, 1);
+}
+
+QDate Backend::coverYearEnd() const
+{
+    return coverYearStart().addYears(1).addDays(-1);
+}
+
 void Backend::setDate(const QString &isoDate) {
-    const QDate date = QDate::fromString(isoDate, Qt::ISODate);
-    if (!date.isValid() || date == m_date)
+    QDate date = QDate::fromString(isoDate, Qt::ISODate);
+    if (!date.isValid())
+        return;
+    // The notebook covers only the year chosen on the cover.
+    if (date < coverYearStart()) {
+        showCover();
+        return;
+    }
+    if (date > coverYearEnd())
+        date = coverYearEnd();
+    const bool wasCover = m_coverMode;
+    if (wasCover) {
+        m_coverMode = false;
+        emit coverModeChanged();
+    }
+    const bool changed = date != m_date;
+    if (!changed && !wasCover)
         return;
     savePage();
     m_date = date;
     loadPage();
     emit dateChanged();
-    playPageSound();
+    if (changed || wasCover)
+        playPageSound();
 }
 
 void Backend::stepDay(int delta) {
+    // The cover is the page before the planner's first day: turning back from
+    // 1 January returns to it, and the last day cannot turn into a new year.
+    if (m_coverMode) {
+        if (delta > 0)
+            openNotebook();
+        return;
+    }
+    if (delta < 0 && m_date <= coverYearStart()) {
+        showCover();
+        return;
+    }
+    if (delta > 0 && m_date >= coverYearEnd())
+        return;
     setDate(m_date.addDays(delta).toString(Qt::ISODate));
 }
 
 void Backend::goToday() {
-    setDate(QDate::currentDate().toString(Qt::ISODate));
+    QDate today = QDate::currentDate();
+    if (today < coverYearStart())
+        today = coverYearStart();
+    if (today > coverYearEnd())
+        today = coverYearEnd();
+    setDate(today.toString(Qt::ISODate));
+}
+
+void Backend::showCover() {
+    if (m_coverMode)
+        return;
+    savePage();
+    m_coverMode = true;
+    emit coverModeChanged();
+}
+
+void Backend::openNotebook() {
+    if (!m_coverMode)
+        return;
+    m_coverMode = false;
+    // If the saved page belongs to another year, start at the chosen year.
+    if (m_date < coverYearStart() || m_date > coverYearEnd()) {
+        m_date = coverYearStart();
+        loadPage();
+        emit dateChanged();
+    }
+    emit coverModeChanged();
+    playPageSound();
+}
+
+void Backend::setCoverField(const QString &field, const QString &value) {
+    QString key = field;
+    if (key.startsWith("cover") && key.size() > 5) {
+        key.remove(0, 5);
+        key[0] = key.at(0).toLower();
+    }
+    static const QStringList allowed{"owner", "year", "theme", "intention", "note"};
+    if (!allowed.contains(key))
+        return;
+    const int limit = key == "intention" || key == "note" ? 2000
+                      : key == "year" ? 4
+                      : key == "owner" ? 30
+                      : 300;
+    const QString clean = value.left(limit);
+    // Four digits, starting from 2026.
+    static const QRegularExpression yearPattern(
+        "^(202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})$");
+    if (key == "year" && !yearPattern.match(clean).hasMatch())
+        return;
+    if (m_cover.value(key).toString() == clean)
+        return;
+    m_cover.insert(key, clean);
+    persistCover();
+    // Changing the cover year moves the planner into that year.
+    if (key == "year" && (m_date < coverYearStart() || m_date > coverYearEnd())) {
+        if (!m_coverMode)
+            savePage();
+        m_date = coverYearStart();
+        loadPage();
+        emit dateChanged();
+    }
+    emit coverChanged();
 }
 
 void Backend::setPageType(const QString &type) {
@@ -336,6 +441,7 @@ void Backend::setSoundEnabled(bool enabled) {
 
 void Backend::flush() {
     savePage();
+    persistCover();
 }
 
 void Backend::say(const QString &text) {
@@ -396,6 +502,19 @@ void Backend::load() {
     QFile pages(m_dataDirectory + "/pages.json");
     if (pages.open(QIODevice::ReadOnly))
         m_pages = QJsonDocument::fromJson(pages.readAll()).object();
+    QFile cover(m_dataDirectory + "/cover.json");
+    if (cover.open(QIODevice::ReadOnly))
+        m_cover = QJsonDocument::fromJson(cover.readAll()).object();
+    // These contact fields were removed from the cover; drop any old values.
+    m_cover.remove("phone");
+    m_cover.remove("email");
+    m_cover.remove("address");
+    m_cover.remove("themeUsed");
+    m_cover.remove("intentionUsed");
+    const QRegularExpression yearPattern(
+        "^(202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})$");
+    if (!yearPattern.match(m_cover.value("year").toString()).hasMatch())
+        m_cover.insert("year", QString::number(QDate::currentDate().year()));
     QFile reminders(m_dataDirectory + "/reminders.json");
     if (reminders.open(QIODevice::ReadOnly))
         m_reminders = QJsonDocument::fromJson(reminders.readAll()).array().toVariantList();
@@ -428,6 +547,14 @@ void Backend::persistPages() {
     if (!file.open(QIODevice::WriteOnly))
         return;
     file.write(QJsonDocument(m_pages).toJson(QJsonDocument::Indented));
+    file.commit();
+}
+
+void Backend::persistCover() {
+    QSaveFile file(m_dataDirectory + "/cover.json");
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(m_cover).toJson(QJsonDocument::Indented));
     file.commit();
 }
 

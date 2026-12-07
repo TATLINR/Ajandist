@@ -37,6 +37,7 @@ Item {
             Label { text: qsTr("Ctrl+Z / Ctrl+Shift+Z — undo / redo a stroke") }
             Label { text: qsTr("Ctrl+Left / Ctrl+Right — previous / next day") }
             Label { text: qsTr("Ctrl+T — today") }
+            Label { text: qsTr("Ctrl+Home — cover page") }
             Label { text: qsTr("Ctrl+N — new reminder") }
             Label { text: qsTr("F1 — help") }
             Label { text: qsTr("Ctrl+Q — quit") }
