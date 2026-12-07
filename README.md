@@ -66,10 +66,11 @@ dilini canlı takip eder.
   çizgilerin üzerine oturur; el yazısı da üstte havada kalmaz. “Notunuz”
   ipucu yazı başlayınca kaybolur, böylece metnin üstüne binmez.
 - **Yazı renkleri:** Stil menüsünün yanındaki `Renkler` düğmesi, yazı rengi
-  paletini hemen altında açar. Not sayfasında bir yazı seçiliyse renk yalnız o
-  seçili kısma uygulanır; seçim yoksa sayfanın varsayılan yazı rengi değişir.
-  İlk renk kağıdın kendi mürekkep rengini (krem/siyah moda göre) kullanır.
-  Araç düğmeleri ve paletler küçültülmüştür, dar pencerede de aynı düzen korunur.
+  paletini hemen altında açar. Not sayfasında ve ajanda saat satırlarında bir
+  yazı seçiliyse renk yalnız o seçili kısma uygulanır; seçim yoksa sayfanın
+  varsayılan yazı rengi değişir. İlk renk kağıdın kendi mürekkep rengini
+  (krem/siyah moda göre) kullanır. Araç düğmeleri ve paletler küçültülmüştür,
+  dar pencerede de aynı düzen korunur.
 - **Hatırlatıcılar:** Başlık, tarih ve saat ekleyin; zaman gelince masaüstü
   bildirimi ve uygulama içi uyarı gösterilir.
 - **Otomatik kayıt:** Yazı, çizim ve hatırlatıcılar

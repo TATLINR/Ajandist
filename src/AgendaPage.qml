@@ -52,25 +52,79 @@ Item {
                             Layout.fillHeight: true
                             color: win.rule
                         }
-                        TextField {
+                        TextEdit {
+                            id: slotEdit
                             objectName: "agendaSlot"
+                            // Lets the color palette store this slot's rich text
+                            // back into the right row.
+                            property int slotIndex: index
+                            property bool loading: false
+
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            text: modelData
+                            textFormat: TextEdit.RichText
+                            wrapMode: TextEdit.NoWrap
+                            clip: true
+                            selectByMouse: true
+                            persistentSelection: true
+                            verticalAlignment: Text.AlignVCenter
                             color: win.textColor
-                            placeholderTextColor: win.inkSoft
+                            selectedTextColor: "#f5efe6"
+                            selectionColor: theme.accent
                             font.family: win.textFont
                             font.italic: win.textItalic
                             font.pixelSize: win.textSize
-                            verticalAlignment: TextInput.AlignVCenter
-                            // Hide the hint once this slot has writing; otherwise
-                            // Material floats it above the row and it looks like
-                            // the text does not fit.
-                            placeholderText: text.length === 0 ? qsTr("Write your plan...") : ""
-                            background: Rectangle { color: "transparent" }
+                            leftPadding: 0
+                            rightPadding: 0
+                            topPadding: 0
+                            bottomPadding: 0
+                            Keys.onReturnPressed: function(event) { event.accepted = true }
+                            Keys.onEnterPressed: function(event) { event.accepted = true }
+                            Keys.onTabPressed: function(event) {
+                                event.accepted = true
+                                const back = event.modifiers & Qt.ShiftModifier
+                                const next = slotEdit.nextItemInFocusChain(!back)
+                                if (next)
+                                    next.forceActiveFocus()
+                            }
+
+                            function loadSlot() {
+                                loading = true
+                                backend.applySlotText(slotIndex, textDocument)
+                                loading = false
+                            }
+                            Component.onCompleted: loadSlot()
                             onTextChanged: {
-                                if (text !== modelData)
-                                    backend.setSlotText(index, text)
+                                if (!loading)
+                                    backend.storeSlotText(slotIndex, textDocument)
+                            }
+                            onSelectedTextChanged: {
+                                if (selectedText.length > 0) {
+                                    win.activeNoteEdit = slotEdit
+                                    win.rememberNoteSelection(slotEdit, selectionStart,
+                                                              selectionEnd, selectedText)
+                                }
+                            }
+                            onCursorPositionChanged: {
+                                if (selectedText.length === 0
+                                    && win.colorSelTarget === slotEdit)
+                                    win.clearNoteSelection()
+                            }
+                            onActiveFocusChanged: {
+                                if (activeFocus)
+                                    win.activeNoteEdit = slotEdit
+                            }
+
+                            Label {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                visible: slotEdit.text.length === 0
+                                text: qsTr("Write your plan...")
+                                color: win.inkSoft
+                                font.family: slotEdit.font.family
+                                font.italic: slotEdit.font.italic
+                                font.pixelSize: slotEdit.font.pixelSize
+                                elide: Text.ElideRight
                             }
                         }
                     }

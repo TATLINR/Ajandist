@@ -27,6 +27,22 @@ QStringList emptySlots() {
         result << QString();
     return result;
 }
+
+// Plain notes stay plain; only a document with explicit coloured runs is
+// stored as HTML, so ordinary writing remains readable in the JSON file.
+QString storedText(const QTextDocument *doc) {
+    const QString html = doc->toHtml();
+    const bool hasColor = html.contains(QStringLiteral("color:#"))
+                          || html.contains(QStringLiteral("color:rgb"));
+    return hasColor ? html : doc->toPlainText();
+}
+
+void applyStoredText(QTextDocument *doc, const QString &value) {
+    if (Qt::mightBeRichText(value))
+        doc->setHtml(value);
+    else
+        doc->setPlainText(value);
+}
 } // namespace
 
 Backend::Backend(const QString &dataDirectory, QObject *parent)
@@ -166,25 +182,37 @@ void Backend::applyPageText(QQuickTextDocument *document) {
     const QString current = Qt::mightBeRichText(m_pageText) ? doc->toHtml() : doc->toPlainText();
     if (current == m_pageText)
         return;
-    if (Qt::mightBeRichText(m_pageText))
-        doc->setHtml(m_pageText);
-    else
-        doc->setPlainText(m_pageText);
+    applyStoredText(doc, m_pageText);
 }
 
 void Backend::storePageText(QQuickTextDocument *document) {
     if (!document || !document->textDocument())
         return;
-    const QTextDocument *doc = document->textDocument();
-    // Store HTML only when coloured runs are present; plain notes stay plain.
-    const QString plain = doc->toPlainText();
-    const QString html = doc->toHtml();
-    const bool hasColor = html.contains(QStringLiteral("color:#"))
-                          || html.contains(QStringLiteral("color:rgb"));
-    const QString value = hasColor ? html : plain;
+    const QString value = storedText(document->textDocument());
     if (m_pageText == value)
         return;
     m_pageText = value;
+    m_saveTimer.start();
+}
+
+void Backend::applySlotText(int index, QQuickTextDocument *document) {
+    if (!document || !document->textDocument() || index < 0 || index >= m_slots.size())
+        return;
+    const QString value = m_slots.at(index);
+    QTextDocument *doc = document->textDocument();
+    const QString current = Qt::mightBeRichText(value) ? doc->toHtml() : doc->toPlainText();
+    if (current == value)
+        return;
+    applyStoredText(doc, value);
+}
+
+void Backend::storeSlotText(int index, QQuickTextDocument *document) {
+    if (!document || !document->textDocument() || index < 0 || index >= m_slots.size())
+        return;
+    const QString value = storedText(document->textDocument());
+    if (m_slots.at(index) == value)
+        return;
+    m_slots[index] = value;
     m_saveTimer.start();
 }
 

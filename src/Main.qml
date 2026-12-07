@@ -65,6 +65,54 @@ ApplicationWindow {
     property var colorSelTarget: null
     property int colorSelStart: -1
     property int colorSelEnd: -1
+    property string colorSelText: ""
+
+    // Remembers the selection even if pressing the toolbar button collapses
+    // it. getText() later proves the stored range still holds those letters.
+    function rememberNoteSelection(edit, start, end, text) {
+        colorSelTarget = edit
+        colorSelStart = Math.min(start, end)
+        colorSelEnd = Math.max(start, end)
+        colorSelText = text
+    }
+
+    function clearNoteSelection() {
+        colorSelTarget = null
+        colorSelStart = -1
+        colorSelEnd = -1
+        colorSelText = ""
+    }
+
+    function captureNoteSelection() {
+        const edit = activeNoteEdit
+        if (edit && edit.selectedText.length > 0) {
+            rememberNoteSelection(edit, edit.selectionStart, edit.selectionEnd,
+                                  edit.selectedText)
+            return true
+        }
+        if (colorSelTarget && colorSelEnd > colorSelStart
+            && colorSelTarget.getText(colorSelStart, colorSelEnd) === colorSelText)
+            return true
+        clearNoteSelection()
+        return false
+    }
+
+    // Colours just the captured selection; with no selection it changes the
+    // page's default ink colour, as before.
+    function applyNoteColor(color) {
+        if (!captureNoteSelection()) {
+            backend.setTextColor(color)
+            return false
+        }
+        backend.setSelectionColor(colorSelTarget.textDocument,
+                                  colorSelStart, colorSelEnd, color)
+        if (colorSelTarget.slotIndex !== undefined)
+            backend.storeSlotText(colorSelTarget.slotIndex,
+                                  colorSelTarget.textDocument)
+        else
+            backend.storePageText(colorSelTarget.textDocument)
+        return true
+    }
 
     // A wide window opens the book: schedule on the left, notes on the right.
     // A narrow window keeps the familiar single sheet and its page selector.
@@ -353,15 +401,7 @@ ApplicationWindow {
                             Layout.alignment: Qt.AlignVCenter
                             onClicked: {
                                 // Capture selection now, before focus moves to the popup.
-                                if (win.activeNoteEdit && win.activeNoteEdit.selectedText.length > 0) {
-                                    win.colorSelTarget = win.activeNoteEdit
-                                    win.colorSelStart = win.activeNoteEdit.selectionStart
-                                    win.colorSelEnd = win.activeNoteEdit.selectionEnd
-                                } else {
-                                    win.colorSelTarget = null
-                                    win.colorSelStart = -1
-                                    win.colorSelEnd = -1
-                                }
+                                win.captureNoteSelection()
                                 textColorPalette.open()
                             }
                             ToolTip.visible: hovered
@@ -774,15 +814,7 @@ ApplicationWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: {
-                                if (win.colorSelTarget && win.colorSelEnd > win.colorSelStart) {
-                                    backend.setSelectionColor(win.colorSelTarget.textDocument,
-                                                             win.colorSelStart,
-                                                             win.colorSelEnd,
-                                                             modelData)
-                                    backend.storePageText(win.colorSelTarget.textDocument)
-                                } else {
-                                    backend.setTextColor(modelData)
-                                }
+                                win.applyNoteColor(modelData)
                                 textColorPalette.close()
                             }
                         }

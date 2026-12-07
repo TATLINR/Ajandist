@@ -59,6 +59,8 @@ public:
                                        const QString &color);
     Q_INVOKABLE void applyPageText(QQuickTextDocument *document);
     Q_INVOKABLE void storePageText(QQuickTextDocument *document);
+    Q_INVOKABLE void applySlotText(int index, QQuickTextDocument *document);
+    Q_INVOKABLE void storeSlotText(int index, QQuickTextDocument *document);
     Q_INVOKABLE void setSlotText(int index, const QString &text);
     Q_INVOKABLE void setPageText(const QString &text);
     Q_INVOKABLE void saveStrokes(const QVariantList &strokes);

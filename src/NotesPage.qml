@@ -117,6 +117,7 @@ Item {
         property bool loading: false
         function loadFromBackend() {
             loading = true
+            win.clearNoteSelection()
             backend.applyPageText(noteEdit.textDocument)
             loading = false
         }
@@ -126,8 +127,18 @@ Item {
                 backend.storePageText(noteEdit.textDocument)
         }
         onSelectedTextChanged: {
-            if (selectedText.length > 0)
+            if (selectedText.length > 0) {
                 win.activeNoteEdit = noteEdit
+                win.rememberNoteSelection(noteEdit, selectionStart, selectionEnd,
+                                          selectedText)
+            }
+        }
+        onCursorPositionChanged: {
+            // Placing the caret somewhere with no selection drops the saved
+            // range; the toolbar button never moves the cursor, so a real
+            // selection survives opening the palette.
+            if (selectedText.length === 0 && win.colorSelTarget === noteEdit)
+                win.clearNoteSelection()
         }
         onActiveFocusChanged: {
             if (activeFocus)
