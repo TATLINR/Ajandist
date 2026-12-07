@@ -7,6 +7,8 @@
 #include <QTimer>
 #include <QVariantList>
 
+class QQuickTextDocument;
+
 #include "sound.h"
 
 // One planner: a dated page with text, drawing and reminders, kept as JSON in
@@ -53,6 +55,10 @@ public:
     Q_INVOKABLE void setFontStyle(const QString &style);
     Q_INVOKABLE void setFontSize(int size);
     Q_INVOKABLE void setTextColor(const QString &color);
+    Q_INVOKABLE void setSelectionColor(QQuickTextDocument *document, int start, int end,
+                                       const QString &color);
+    Q_INVOKABLE void applyPageText(QQuickTextDocument *document);
+    Q_INVOKABLE void storePageText(QQuickTextDocument *document);
     Q_INVOKABLE void setSlotText(int index, const QString &text);
     Q_INVOKABLE void setPageText(const QString &text);
     Q_INVOKABLE void saveStrokes(const QVariantList &strokes);

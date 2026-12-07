@@ -59,6 +59,12 @@ ApplicationWindow {
     property int penWidth: 3
     property int eraserWidth: 16
     property bool penPaletteOpen: false
+    // The note TextArea currently owning the selection; used to colour only
+    // the selected text instead of the whole page.
+    property var activeNoteEdit: null
+    property var colorSelTarget: null
+    property int colorSelStart: -1
+    property int colorSelEnd: -1
 
     // A wide window opens the book: schedule on the left, notes on the right.
     // A narrow window keeps the familiar single sheet and its page selector.
@@ -345,7 +351,19 @@ ApplicationWindow {
                             objectName: "textColorButton"
                             text: qsTr("Colors")
                             Layout.alignment: Qt.AlignVCenter
-                            onClicked: textColorPalette.open()
+                            onClicked: {
+                                // Capture selection now, before focus moves to the popup.
+                                if (win.activeNoteEdit && win.activeNoteEdit.selectedText.length > 0) {
+                                    win.colorSelTarget = win.activeNoteEdit
+                                    win.colorSelStart = win.activeNoteEdit.selectionStart
+                                    win.colorSelEnd = win.activeNoteEdit.selectionEnd
+                                } else {
+                                    win.colorSelTarget = null
+                                    win.colorSelStart = -1
+                                    win.colorSelEnd = -1
+                                }
+                                textColorPalette.open()
+                            }
                             ToolTip.visible: hovered
                             ToolTip.text: qsTr("Text colour")
                         }
@@ -756,7 +774,15 @@ ApplicationWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             onClicked: {
-                                backend.setTextColor(modelData)
+                                if (win.colorSelTarget && win.colorSelEnd > win.colorSelStart) {
+                                    backend.setSelectionColor(win.colorSelTarget.textDocument,
+                                                             win.colorSelStart,
+                                                             win.colorSelEnd,
+                                                             modelData)
+                                    backend.storePageText(win.colorSelTarget.textDocument)
+                                } else {
+                                    backend.setTextColor(modelData)
+                                }
                                 textColorPalette.close()
                             }
                         }

@@ -10,8 +10,12 @@
 #include <QJsonDocument>
 #include <QJsonValue>
 #include <QLocale>
+#include <QQuickTextDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QUuid>
 
 namespace {
@@ -135,6 +139,53 @@ void Backend::setTextColor(const QString &color) {
     m_textColor = color;
     savePage();
     emit styleChanged();
+}
+
+void Backend::setSelectionColor(QQuickTextDocument *document, int start, int end,
+                                const QString &color) {
+    if (!document || !document->textDocument() || start == end)
+        return;
+    if (!color.isEmpty()
+        && (color.length() != 7 || color.at(0) != '#' || !QColor::isValidColorName(color)))
+        return;
+    QTextCursor cursor(document->textDocument());
+    cursor.setPosition(start);
+    cursor.setPosition(end, QTextCursor::KeepAnchor);
+    QTextCharFormat format;
+    if (color.isEmpty())
+        format.clearForeground();
+    else
+        format.setForeground(QColor(color));
+    cursor.mergeCharFormat(format);
+}
+
+void Backend::applyPageText(QQuickTextDocument *document) {
+    if (!document || !document->textDocument())
+        return;
+    QTextDocument *doc = document->textDocument();
+    const QString current = Qt::mightBeRichText(m_pageText) ? doc->toHtml() : doc->toPlainText();
+    if (current == m_pageText)
+        return;
+    if (Qt::mightBeRichText(m_pageText))
+        doc->setHtml(m_pageText);
+    else
+        doc->setPlainText(m_pageText);
+}
+
+void Backend::storePageText(QQuickTextDocument *document) {
+    if (!document || !document->textDocument())
+        return;
+    const QTextDocument *doc = document->textDocument();
+    // Store HTML only when coloured runs are present; plain notes stay plain.
+    const QString plain = doc->toPlainText();
+    const QString html = doc->toHtml();
+    const bool hasColor = html.contains(QStringLiteral("color:#"))
+                          || html.contains(QStringLiteral("color:rgb"));
+    const QString value = hasColor ? html : plain;
+    if (m_pageText == value)
+        return;
+    m_pageText = value;
+    m_saveTimer.start();
 }
 
 void Backend::setSlotText(int index, const QString &text) {

@@ -93,15 +93,20 @@ Item {
 
     TextArea {
         id: noteEdit
+        objectName: "noteEdit"
         anchors.fill: parent
         leftPadding: notePage.noteX
         rightPadding: 24
         topPadding: notePage.noteY
         bottomPadding: 24
-        text: backend.pageText
+        textFormat: TextEdit.RichText
         wrapMode: TextArea.Wrap
+        selectByMouse: true
+        persistentSelection: true
         color: win.textColor
         placeholderTextColor: win.inkSoft
+        selectedTextColor: "#f5efe6"
+        selectionColor: theme.accent
         font.family: win.textFont
         font.italic: win.textItalic
         font.pixelSize: win.textSize
@@ -109,9 +114,24 @@ Item {
         // overlapped the first lines. Drop the hint as soon as there is text.
         placeholderText: noteEdit.text.length === 0 ? qsTr("Your note") : ""
         background: Rectangle { color: "transparent" }
+        property bool loading: false
+        function loadFromBackend() {
+            loading = true
+            backend.applyPageText(noteEdit.textDocument)
+            loading = false
+        }
+        Component.onCompleted: loadFromBackend()
         onTextChanged: {
-            if (text !== backend.pageText)
-                backend.setPageText(text)
+            if (!loading)
+                backend.storePageText(noteEdit.textDocument)
+        }
+        onSelectedTextChanged: {
+            if (selectedText.length > 0)
+                win.activeNoteEdit = noteEdit
+        }
+        onActiveFocusChanged: {
+            if (activeFocus)
+                win.activeNoteEdit = noteEdit
         }
         onContentHeightChanged: paperLines.requestPaint()
         onLineCountChanged: paperLines.requestPaint()
@@ -133,8 +153,8 @@ Item {
 
     Connections {
         target: backend
-        function onPageChanged() { notePage.resetAnchor() }
-        function onDateChanged() { notePage.resetAnchor() }
+        function onPageChanged() { noteEdit.loadFromBackend(); notePage.resetAnchor() }
+        function onDateChanged() { noteEdit.loadFromBackend(); notePage.resetAnchor() }
         function onStyleChanged() { notePage.resetAnchor() }
     }
 }
