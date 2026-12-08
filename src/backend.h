@@ -29,10 +29,25 @@ class Backend : public QObject {
     Q_PROPERTY(bool coverMode READ coverMode NOTIFY coverModeChanged)
     Q_PROPERTY(QString coverOwner READ coverOwner NOTIFY coverChanged)
     Q_PROPERTY(QString coverYear READ coverYear NOTIFY coverChanged)
+    // The year is chosen once: opening the planner fixes it for good.
+    Q_PROPERTY(bool coverYearLocked READ coverYearLocked NOTIFY coverChanged)
     Q_PROPERTY(QString coverTheme READ coverTheme NOTIFY coverChanged)
     Q_PROPERTY(QString coverIntention READ coverIntention NOTIFY coverChanged)
     Q_PROPERTY(QString coverNote READ coverNote NOTIFY coverChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QVariantList todos READ todos NOTIFY todosChanged)
+    Q_PROPERTY(QStringList labels READ labels NOTIFY labelsChanged)
+    Q_PROPERTY(QVariantList stickers READ stickers NOTIFY stickersChanged)
+    Q_PROPERTY(QVariantList images READ images NOTIFY imagesChanged)
+    Q_PROPERTY(QVariantList notes READ notes NOTIFY notesChanged)
+    Q_PROPERTY(QString dataUrl READ dataUrl NOTIFY notebooksChanged)
+    Q_PROPERTY(QVariantList stickerLibrary READ stickerLibrary NOTIFY stickerLibraryChanged)
+    Q_PROPERTY(QString libraryUrl READ libraryUrl CONSTANT)
+    Q_PROPERTY(QVariantList builtinStickers READ builtinStickers CONSTANT)
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
+    Q_PROPERTY(QVariantList notebooks READ notebooks NOTIFY notebooksChanged)
+    Q_PROPERTY(QString notebookId READ notebookId NOTIFY notebooksChanged)
+    Q_PROPERTY(QString notebookName READ notebookName NOTIFY notebooksChanged)
 
 public:
     explicit Backend(const QString &dataDirectory = {}, QObject *parent = nullptr);
@@ -51,10 +66,24 @@ public:
     bool coverMode() const { return m_coverMode; }
     QString coverOwner() const { return m_cover.value("owner").toString(); }
     QString coverYear() const { return m_cover.value("year").toString(); }
+    bool coverYearLocked() const { return m_cover.value("yearLocked").toBool(); }
     QString coverTheme() const { return m_cover.value("theme").toString(); }
     QString coverIntention() const { return m_cover.value("intention").toString(); }
     QString coverNote() const { return m_cover.value("note").toString(); }
     QString status() const { return m_status; }
+    QVariantList todos() const { return m_todos; }
+    QStringList labels() const { return m_labels; }
+    QVariantList stickers() const { return m_stickers; }
+    QVariantList images() const { return m_images; }
+    QVariantList notes() const { return m_notes; }
+    QString dataUrl() const;
+    QVariantList stickerLibrary() const;
+    QString libraryUrl() const;
+    QVariantList builtinStickers() const;
+    int revision() const { return m_revision; }
+    QVariantList notebooks() const { return m_notebooks; }
+    QString notebookId() const { return m_notebookId; }
+    QString notebookName() const;
 
     QStringList pageDates() const { return m_pages.keys(); }
     QString exportJson() const;
@@ -86,6 +115,57 @@ public:
     Q_INVOKABLE void setSoundEnabled(bool enabled);
     Q_INVOKABLE void flush();
 
+    // A small checklist that belongs to the open day.
+    Q_INVOKABLE bool addTodo(const QString &text);
+    Q_INVOKABLE void toggleTodo(int index);
+    Q_INVOKABLE void removeTodo(int index);
+    // Copies the day's unfinished tasks to the next day and marks them here
+    // as moved. Returns how many were carried over.
+    Q_INVOKABLE int carryOverTodos();
+    // Every day of the open planner whose notes, hours or tasks contain the
+    // text. Case-insensitive the Turkish way (I/ı, İ/i). At most 100 hits.
+    Q_INVOKABLE QVariantList search(const QString &query);
+    // Coloured labels from a fixed set tag the open day.
+    Q_INVOKABLE void toggleLabel(const QString &label);
+    // Stickers sit on the notes page at fractions of its size.
+    Q_INVOKABLE void addSticker(const QString &glyph, double x, double y);
+    Q_INVOKABLE void moveSticker(int index, double x, double y);
+    Q_INVOKABLE void removeSticker(int index);
+    // Pictures are copied into the planner's own folder, so they travel with
+    // an export. Position is the centre and width a fraction of the page.
+    Q_INVOKABLE bool addImage(const QUrl &source, double x, double y, double width = 0.4);
+    // Sticker sheets: a picture of many stickers is cut into separate ones
+    // and kept in a library shared by every planner. Returns how many.
+    Q_INVOKABLE int importStickerSheet(const QUrl &source);
+    Q_INVOKABLE bool placeLibrarySticker(const QString &file);
+    Q_INVOKABLE bool placeBuiltinSticker(const QString &name);
+    Q_INVOKABLE void removeLibrarySticker(const QString &file);
+    Q_INVOKABLE void resizeSticker(int index, double scale);
+    // Note papers: small cards on the page to write on, with a pin, clip,
+    // tape or star on top. A library sticker can be the paper instead.
+    Q_INVOKABLE bool addNote(const QString &style, const QString &deco,
+                             const QString &libraryFile = QString());
+    Q_INVOKABLE void moveNote(int index, double x, double y);
+    Q_INVOKABLE void resizeNote(int index, double width);
+    Q_INVOKABLE void setNoteText(int index, const QString &text);
+    Q_INVOKABLE void setNoteLook(int index, const QString &style, const QString &deco);
+    Q_INVOKABLE void removeNote(int index);
+    Q_INVOKABLE void moveImage(int index, double x, double y);
+    Q_INVOKABLE void resizeImage(int index, double width);
+    Q_INVOKABLE void removeImage(int index);
+    // Every planner, picture and reminder in one zip, and back again. Import
+    // first saves the current data to backups/ so nothing is lost.
+    Q_INVOKABLE bool exportArchive(const QUrl &target);
+    Q_INVOKABLE bool importArchive(const QUrl &source);
+    Q_INVOKABLE QString suggestedArchiveName() const;
+    // One entry per day of the month: {day, used, labels, todos, done}.
+    Q_INVOKABLE QVariantList monthMarks(int year, int month) const;
+
+    // Separate planners, each with its own cover, pages and reminders.
+    Q_INVOKABLE QString addNotebook(const QString &name);
+    Q_INVOKABLE void switchNotebook(const QString &id);
+    Q_INVOKABLE void renameNotebook(const QString &id, const QString &name);
+
 signals:
     void dateChanged();
     void pageChanged();
@@ -97,6 +177,14 @@ signals:
     void coverChanged();
     void statusChanged();
     void reminderTriggered(const QString &title);
+    void todosChanged();
+    void labelsChanged();
+    void stickersChanged();
+    void imagesChanged();
+    void stickerLibraryChanged();
+    void notesChanged();
+    void revisionChanged();
+    void notebooksChanged();
 
 public slots:
     void savePage();
@@ -106,14 +194,28 @@ private:
     void load();
     void loadPage();
     QDate coverYearStart() const;
+    void lockCoverYear();
     QDate coverYearEnd() const;
     void persistPages();
     void persistCover();
     void persistReminders();
     void notify(const QString &title);
     void say(const QString &text);
+    void loadNotebooks();
+    void persistNotebooks();
+    QString notebookDirectory(const QString &id) const;
+    void openDirectory();
 
+    QString m_rootDirectory;
     QString m_dataDirectory;
+    QVariantList m_notebooks;
+    QString m_notebookId = "main";
+    QVariantList m_todos;
+    QStringList m_labels;
+    QVariantList m_stickers;
+    QVariantList m_images;
+    QVariantList m_notes;
+    int m_revision = 0;
     QDate m_date;
     QJsonObject m_pages;
     QJsonObject m_cover;

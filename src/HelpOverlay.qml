@@ -1,56 +1,104 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 Item {
-    visible: win.helpVisible
+    id: help
     anchors.fill: parent
+    visible: opacity > 0
+    opacity: win.helpVisible ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 160 } }
+
+    readonly property var keys: [
+        ["Ctrl+F", qsTr("Search the planner")],
+        ["← / →", qsTr("Previous / next day (Esc leaves the text first)")],
+        ["Ctrl+← / Ctrl+→", qsTr("Previous / next day, even while typing")],
+        ["Ctrl+T", qsTr("Today")],
+        ["Ctrl+G", qsTr("Pick a date")],
+        ["Ctrl+Home", qsTr("Cover page")],
+        ["Ctrl+B", qsTr("Sidebar")],
+        ["Ctrl+N", qsTr("New reminder")],
+        ["Ctrl+D", qsTr("Draw")],
+        ["Ctrl+E", qsTr("Eraser")],
+        ["Ctrl+Z / Ctrl+Shift+Z", qsTr("Undo / redo a stroke")],
+        ["Delete", qsTr("Remove the selected card, sticker or picture")],
+        ["Esc", qsTr("Let go of the selection, leave drawing or sticker mode")],
+        ["F1", qsTr("Help")],
+        ["Ctrl+Q", qsTr("Quit")]
+    ]
 
     Rectangle {
         anchors.fill: parent
-        color: "#aa000000"
+        color: "#99000000"
         MouseArea { anchors.fill: parent; onClicked: win.helpVisible = false }
     }
 
     Rectangle {
         anchors.centerIn: parent
         width: Math.min(520, parent.width - 40)
-        height: 420
-        radius: Math.min(8, theme.radius)
-        color: "#202026"
-        border.color: "#3a3a42"
+        height: Math.min(parent.height - 40, content.implicitHeight + 48)
+        radius: ui.radiusLg
+        color: ui.overlay
+        border.color: ui.borderStrong
+        scale: win.helpVisible ? 1 : 0.97
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        MouseArea { anchors.fill: parent }
 
         ColumnLayout {
+            id: content
             anchors.fill: parent
-            anchors.margins: 20
-            spacing: 6
+            anchors.margins: 24
+            spacing: 4
 
-            Label {
-                text: qsTr("Shortcuts")
-                font.pixelSize: 20
-                font.bold: true
-                Layout.bottomMargin: 8
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Shortcuts")
+                    color: ui.text
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                }
+                IconButton { iconName: "x"; onClicked: win.helpVisible = false }
             }
-            Label { text: qsTr("Ctrl+D — toggle drawing") }
-            Label { text: qsTr("Ctrl+E — toggle eraser") }
-            Label { text: qsTr("Ctrl+Z / Ctrl+Shift+Z — undo / redo a stroke") }
-            Label { text: qsTr("Ctrl+Left / Ctrl+Right — previous / next day") }
-            Label { text: qsTr("Ctrl+T — today") }
-            Label { text: qsTr("Ctrl+Home — cover page") }
-            Label { text: qsTr("Ctrl+N — new reminder") }
-            Label { text: qsTr("F1 — help") }
-            Label { text: qsTr("Ctrl+Q — quit") }
-            Item { Layout.fillHeight: true }
-            Label {
+
+            Repeater {
+                model: help.keys
+                delegate: RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData[1]
+                        color: ui.text
+                        font.pixelSize: 13
+                    }
+                    Rectangle {
+                        implicitWidth: keyText.implicitWidth + 16
+                        implicitHeight: 24
+                        radius: 6
+                        color: ui.raised
+                        border.color: ui.borderStrong
+                        Text {
+                            id: keyText
+                            anchors.centerIn: parent
+                            text: modelData[0]
+                            color: ui.textMuted
+                            font.family: "JetBrains Mono, monospace"
+                            font.pixelSize: 11
+                        }
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.topMargin: 12
                 text: qsTr("Everything saves automatically on this page.")
-                color: "#9a9aa4"
+                color: ui.textFaint
+                font.pixelSize: 12
                 wrapMode: Text.Wrap
-            }
-            Button {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Close")
-                onClicked: win.helpVisible = false
             }
         }
     }

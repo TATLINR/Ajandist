@@ -106,7 +106,14 @@ void Translator::reload() {
         m_watcher.addPath(m_languageFile);
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = readLanguage(m_languageFile);
+    QString language = readLanguage(m_languageFile);
+    // Without Omarchy's choice, follow the desktop locale when there is a
+    // catalog for it (LANG=tr_TR.UTF-8 opens in Turkish).
+    if (!QFileInfo::exists(m_languageFile)) {
+        const QString system = QLocale::system().name().section('_', 0, 0);
+        if (QFile::exists(m_catalogDirectory + "/" + system + ".json"))
+            language = system;
+    }
     if (language == m_language)
         return;
 

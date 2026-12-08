@@ -29,7 +29,7 @@ private:
     void refreshRounding();
 
     QString m_directory;
-    QString m_accent = "#FFD60A";
+    QString m_accent = "#D2A866";
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
     QString m_hyprctl;

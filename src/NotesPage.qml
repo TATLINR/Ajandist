@@ -105,14 +105,14 @@ Item {
         persistentSelection: true
         color: win.textColor
         placeholderTextColor: win.inkSoft
-        selectedTextColor: "#f5efe6"
+        selectedTextColor: theme.accentForeground
         selectionColor: theme.accent
         font.family: win.textFont
         font.italic: win.textItalic
         font.pixelSize: win.textSize
         // Material floats a non-empty placeholder above the writing, which
         // overlapped the first lines. Drop the hint as soon as there is text.
-        placeholderText: noteEdit.text.length === 0 ? qsTr("Your note") : ""
+        placeholderText: noteEdit.text.length === 0 ? qsTr("Write a note") : ""
         background: Rectangle { color: "transparent" }
         property bool loading: false
         function loadFromBackend() {

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Recompile the page-turn shaders into the .qsb files bundled in resources.
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+QSB="${QSB:-/usr/lib/qt6/bin/qsb}"
+for stage in vert frag; do
+    "$QSB" --glsl "100 es,120,150" --hlsl 50 --msl 12 \
+        -o "$ROOT/src/shaders/pageturn.$stage.qsb" "$ROOT/src/shaders/pageturn.$stage"
+done
+echo "Shaders rebuilt"

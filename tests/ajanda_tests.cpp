@@ -1,6 +1,10 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QImage>
+#include <QPainter>
+#include "stickersheet.h"
+#include <QUrl>
 #include <QtTest>
 
 #include "backend.h"
@@ -56,10 +60,16 @@ private slots:
             backend.setCoverField("coverNote", "Hatırla");
             backend.setCoverField("unknown", "yok");
 
+            QVERIFY(!backend.coverYearLocked());
             backend.stepDay(-1);
             QVERIFY(backend.coverMode());
             backend.stepDay(1);
             QVERIFY(!backend.coverMode());
+            // Opening the planner fixes the year for good.
+            QVERIFY(backend.coverYearLocked());
+            backend.showCover();
+            backend.setCoverField("coverYear", "2040");
+            QCOMPARE(backend.coverYear(), QString("2099"));
             backend.showCover();
             QVERIFY(backend.coverMode());
             backend.goToday();
@@ -68,6 +78,7 @@ private slots:
         }
         Backend reopened(dir.path());
         QVERIFY(reopened.coverMode());
+        QVERIFY(reopened.coverYearLocked());
         QCOMPARE(reopened.coverOwner(), QString("İlknur"));
         QCOMPARE(reopened.coverTheme(), QString("Sakinlik"));
         QCOMPARE(reopened.coverNote(), QString("Hatırla"));
@@ -191,6 +202,294 @@ private slots:
         QCOMPARE(reopened.strokes().at(0).toMap().value("color").toString(), QString("#FF0000"));
     }
 
+    void todosLabelsAndStickersStayOnTheirDay()
+    {
+        QTemporaryDir dir;
+        const QString year = Backend(dir.path()).coverYear();
+        const QString day1 = year + "-03-04";
+        const QString day2 = year + "-03-05";
+        {
+            Backend backend(dir.path());
+            backend.setDate(day1);
+            QVERIFY(!backend.addTodo("   "));
+            QVERIFY(backend.addTodo("Süt al"));
+            QVERIFY(backend.addTodo("Rapor"));
+            backend.toggleTodo(1);
+            backend.removeTodo(0);
+            backend.toggleLabel("work");
+            backend.toggleLabel("important");
+            backend.toggleLabel("not-a-label");
+            backend.addSticker(QStringLiteral("⭐"), 0.25, 1.7);
+            backend.addSticker(QStringLiteral("🌱"), 0.5, 0.5);
+            backend.moveSticker(1, -3, 0.4);
+            backend.removeSticker(0);
+            backend.setDate(day2);
+            QCOMPARE(backend.todos().size(), 0);
+            QCOMPARE(backend.labels().size(), 0);
+            QCOMPARE(backend.stickers().size(), 0);
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        reopened.setDate(day1);
+        QCOMPARE(reopened.todos().size(), 1);
+        QCOMPARE(reopened.todos().at(0).toMap().value("text").toString(), QString("Rapor"));
+        QVERIFY(reopened.todos().at(0).toMap().value("done").toBool());
+        QCOMPARE(reopened.labels(), QStringList({"important", "work"}));
+        QCOMPARE(reopened.stickers().size(), 1);
+        const QVariantMap sticker = reopened.stickers().at(0).toMap();
+        QCOMPARE(sticker.value("glyph").toString(), QStringLiteral("🌱"));
+        QCOMPARE(sticker.value("x").toDouble(), 0.0);
+
+        const QVariantList marks = reopened.monthMarks(year.toInt(), 3);
+        QCOMPARE(marks.size(), 31);
+        const QVariantMap fourth = marks.at(3).toMap();
+        QVERIFY(fourth.value("used").toBool());
+        QCOMPARE(fourth.value("todos").toInt(), 1);
+        QCOMPARE(fourth.value("done").toInt(), 1);
+        QCOMPARE(fourth.value("labels").toStringList(), QStringList({"important", "work"}));
+        QVERIFY(!marks.at(4).toMap().value("used").toBool());
+    }
+
+    void notebooksKeepTheirOwnPages()
+    {
+        QTemporaryDir dir;
+        QString second;
+        {
+            Backend backend(dir.path());
+            QCOMPARE(backend.notebooks().size(), 1);
+            QCOMPARE(backend.notebookId(), QString("main"));
+            backend.setCoverField("coverOwner", "Ana");
+            backend.setPageText("ana not");
+            QVERIFY(backend.addNotebook("  ").isEmpty());
+            second = backend.addNotebook("İş");
+            QVERIFY(!second.isEmpty());
+            QCOMPARE(backend.notebookId(), second);
+            QCOMPARE(backend.notebookName(), QString("İş"));
+            QVERIFY(backend.coverMode());
+            QVERIFY(backend.coverOwner().isEmpty());
+            backend.openNotebook();
+            QVERIFY(backend.pageText().isEmpty());
+            backend.setPageText("iş notu");
+            backend.renameNotebook(second, "Ofis");
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        QCOMPARE(reopened.notebooks().size(), 2);
+        QCOMPARE(reopened.notebookId(), second);
+        QCOMPARE(reopened.notebookName(), QString("Ofis"));
+        QCOMPARE(reopened.pageText(), QString("iş notu"));
+        reopened.switchNotebook("main");
+        QCOMPARE(reopened.coverOwner(), QString("Ana"));
+        QCOMPARE(reopened.pageText(), QString("ana not"));
+        reopened.switchNotebook("missing");
+        QCOMPARE(reopened.notebookId(), QString("main"));
+    }
+
+    void unfinishedTasksCarryToTomorrow()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.openNotebook();
+        backend.setDate(QString::number(QDate::currentDate().year()) + "-03-10");
+        QVERIFY(backend.addTodo("Faturaları öde"));
+        QVERIFY(backend.addTodo("Sunumu bitir"));
+        backend.toggleTodo(1);
+        QCOMPARE(backend.carryOverTodos(), 1);
+        QVERIFY(backend.todos().at(0).toMap().value("moved").toBool());
+        // Running it again moves nothing twice.
+        QCOMPARE(backend.carryOverTodos(), 0);
+        backend.stepDay(1);
+        QCOMPARE(backend.todos().size(), 1);
+        QCOMPARE(backend.todos().at(0).toMap().value("text").toString(), QString("Faturaları öde"));
+        QVERIFY(!backend.todos().at(0).toMap().value("done").toBool());
+    }
+
+    void searchFindsNotesHoursAndTasks()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.openNotebook();
+        const QString year = QString::number(QDate::currentDate().year());
+        backend.setDate(year + "-02-01");
+        backend.setPageText("İstanbul'a gidiş");
+        backend.setDate(year + "-02-02");
+        backend.setSlotText(2, "Diş randevusu");
+        QVERIFY(backend.addTodo("Bilet al ISTANBUL"));
+
+        QVERIFY(backend.search("i").isEmpty());
+        const QVariantList city = backend.search("istanbul");
+        QCOMPARE(city.size(), 1);
+        QCOMPARE(city.at(0).toMap().value("date").toString(), year + "-02-01");
+        const QVariantList hour = backend.search("randevu");
+        QCOMPARE(hour.size(), 1);
+        QCOMPARE(hour.at(0).toMap().value("kind").toString(), QString("hour"));
+        QCOMPARE(hour.at(0).toMap().value("detail").toString(), QString("10:00"));
+        // Turkish casing: "ISTANBUL" lowers to "ıstanbul", not "istanbul".
+        QCOMPARE(backend.search("ıstanbul").size(), 1);
+        QCOMPARE(backend.search("ıstanbul").at(0).toMap().value("kind").toString(), QString("task"));
+    }
+
+    void stickerSheetIsCutIntoSeparateStickers()
+    {
+        // Three coloured blobs and one ringed "body" (white inside a dark
+        // outline with a gap) on a light card that sits on white.
+        QImage sheet(300, 200, QImage::Format_RGB32);
+        sheet.fill(Qt::white);
+        QPainter painter(&sheet);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(245, 245, 245));
+        painter.drawRoundedRect(10, 10, 280, 180, 20, 20);
+        painter.setBrush(QColor("#d04040"));
+        painter.drawEllipse(30, 40, 50, 50);
+        painter.setBrush(QColor("#4060d0"));
+        painter.drawRect(110, 40, 50, 60);
+        painter.setBrush(QColor("#40a060"));
+        painter.drawEllipse(30, 120, 60, 50);
+        painter.setBrush(Qt::white);
+        painter.setPen(QPen(QColor("#333333"), 3));
+        painter.drawArc(190, 60, 70, 70, 100 * 16, 340 * 16);
+        painter.end();
+
+        const QList<CutSticker> cuts = cutStickerSheet(sheet);
+        QCOMPARE(cuts.size(), 4);
+        // Transparent around the shape, solid inside it.
+        const QImage &first = cuts.at(0).image;
+        QCOMPARE(qAlpha(first.pixel(0, 0)), 0);
+        QCOMPARE(qAlpha(first.pixel(first.width() / 2, first.height() / 2)), 255);
+        // The ringed body keeps its white inside despite the gap.
+        const QImage &ring = cuts.at(2).image.width() > 60 ? cuts.at(2).image : cuts.at(1).image;
+        QCOMPARE(qAlpha(ring.pixel(ring.width() / 2, ring.height() / 2)), 255);
+
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        QVERIFY(sheet.save(outside.path() + "/sheet.png"));
+        Backend backend(dir.path());
+        QCOMPARE(backend.importStickerSheet(QUrl::fromLocalFile(outside.path() + "/sheet.png")), 4);
+        QCOMPARE(backend.stickerLibrary().size(), 4);
+        backend.openNotebook();
+        const QString file = backend.stickerLibrary().at(0).toMap().value("file").toString();
+        QVERIFY(backend.placeLibrarySticker(file));
+        QCOMPARE(backend.images().size(), 1);
+        QVERIFY(!backend.placeLibrarySticker("../../etc/passwd"));
+        backend.removeLibrarySticker(file);
+        QCOMPARE(backend.stickerLibrary().size(), 3);
+    }
+
+    void notePapersKeepTheirText()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            QVERIFY(backend.addNote("kraft", "clip"));
+            QVERIFY(backend.addNote("nonsense", "nonsense"));
+            backend.setNoteText(0, "Süt al");
+            backend.setNoteLook(1, "spiral", "pin");
+            backend.resizeNote(1, 5.0);
+            backend.flush();
+        }
+        Backend again(dir.path());
+        again.openNotebook();
+        QCOMPARE(again.notes().size(), 2);
+        const QVariantMap first = again.notes().at(0).toMap();
+        QCOMPARE(first.value("style").toString(), QString("kraft"));
+        QCOMPARE(first.value("deco").toString(), QString("clip"));
+        QCOMPARE(first.value("text").toString(), QString("Süt al"));
+        const QVariantMap second = again.notes().at(1).toMap();
+        QCOMPARE(second.value("style").toString(), QString("spiral"));
+        QCOMPARE(second.value("deco").toString(), QString("pin"));
+        QCOMPARE(second.value("w").toDouble(), 0.9);
+        again.removeNote(0);
+        QCOMPARE(again.notes().size(), 1);
+    }
+
+    void drawnStickersAreCopiedOntoThePage()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.openNotebook();
+        QVERIFY(!backend.builtinStickers().isEmpty());
+        QVERIFY(!backend.placeBuiltinSticker("../flowers-01"));
+        QVERIFY(!backend.placeBuiltinSticker("flowers-99"));
+        QVERIFY(backend.images().isEmpty());
+        QVERIFY(backend.placeBuiltinSticker("flowers-01"));
+        QVERIFY(backend.placeBuiltinSticker("flowers-01"));
+        QCOMPARE(backend.images().size(), 2);
+        const QVariantMap first = backend.images().at(0).toMap();
+        const QVariantMap second = backend.images().at(1).toMap();
+        QVERIFY(first.value("file").toString().endsWith(".svg"));
+        QVERIFY(first.value("file") != second.value("file"));
+        // Placed apart, so the second does not hide the first.
+        QVERIFY(first.value("x") != second.value("x"));
+        const QString copy = QUrl(backend.dataUrl()).toLocalFile() + "/" + first.value("file").toString();
+        QFile file(copy);
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.readAll().contains("<svg"));
+    }
+
+    void imagesAreCopiedIntoThePlanner()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        const QString picture = outside.path() + "/foto.png";
+        QImage image(8, 8, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(picture));
+        QFile notImage(outside.path() + "/note.png");
+        QVERIFY(notImage.open(QIODevice::WriteOnly));
+        notImage.write("not a picture");
+        notImage.close();
+
+        Backend backend(dir.path());
+        backend.openNotebook();
+        QVERIFY(!backend.addImage(QUrl::fromLocalFile(notImage.fileName()), 0.5, 0.5));
+        QVERIFY(backend.addImage(QUrl::fromLocalFile(picture), 0.3, 2.0));
+        QCOMPARE(backend.images().size(), 1);
+        const QVariantMap stored = backend.images().at(0).toMap();
+        QCOMPARE(stored.value("y").toDouble(), 1.0);
+        const QString file = dir.path() + "/" + stored.value("file").toString();
+        QVERIFY(QFile::exists(file));
+        backend.resizeImage(0, 5.0);
+        QCOMPARE(backend.images().at(0).toMap().value("w").toDouble(), 1.0);
+        backend.removeImage(0);
+        QCOMPARE(backend.images().size(), 0);
+        QVERIFY(!QFile::exists(file));
+    }
+
+    void archiveRoundTripKeepsEverything()
+    {
+        QTemporaryDir source;
+        QTemporaryDir target;
+        QTemporaryDir outside;
+        const QString archive = outside.path() + "/yedek.zip";
+        {
+            Backend backend(source.path());
+            backend.setCoverField("coverOwner", "Deniz");
+            backend.openNotebook();
+            backend.setPageText("dışa aktarılan not");
+            const QString second = backend.addNotebook("İş");
+            QVERIFY(!second.isEmpty());
+            QVERIFY(backend.exportArchive(QUrl::fromLocalFile(archive)));
+        }
+        QVERIFY(QFile::exists(archive));
+
+        Backend other(target.path());
+        other.setCoverField("coverOwner", "Eski");
+        other.flush();
+        QVERIFY(!other.importArchive(QUrl::fromLocalFile(outside.path() + "/yok.zip")));
+        QVERIFY(other.importArchive(QUrl::fromLocalFile(archive)));
+        QCOMPARE(other.notebooks().size(), 2);
+        other.switchNotebook("main");
+        QCOMPARE(other.coverOwner(), QString("Deniz"));
+        other.openNotebook();
+        other.goToday();
+        QCOMPARE(other.pageText(), QString("dışa aktarılan not"));
+        // The data that was replaced is kept as a backup.
+        const QStringList backups = QDir(target.path() + "/backups").entryList({"*.zip"});
+        QCOMPARE(backups.size(), 1);
+    }
+
     void remindersPersistAndValidate()
     {
         QTemporaryDir dir;
@@ -248,7 +547,7 @@ private slots:
     {
         QTemporaryDir dir;
         Theme theme(dir.path());
-        QCOMPARE(theme.accent(), QString("#FFD60A"));
+        QCOMPARE(theme.accent(), QString("#D2A866"));
         QCOMPARE(theme.accentForeground(), QString("black"));
     }
 
