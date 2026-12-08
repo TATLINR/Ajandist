@@ -2,63 +2,198 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import QtCore
+import QtQuick.Dialogs
 
 ApplicationWindow {
     id: win
-    width: 1120
-    height: 780
+    width: 1320
+    height: 840
     minimumWidth: 560
     minimumHeight: 460
     visible: true
     title: "Ajandist"
-    color: win.chrome
+    color: ui.bg
+    font.family: ui.font
 
     Material.theme: Material.Dark
     Material.accent: theme.accent
-    Material.roundedScale: theme.radius
+    Material.background: ui.surface
+    Material.foreground: ui.text
 
-    // Cream paper by default; the moon button switches this same page to a
-    // true dark sheet. The Omarchy accent still drives the controls.
-    property bool darkPage: false
-    property bool eraserMode: false
-    readonly property color paper: darkPage ? "#0b0b0c" : "#efe8da"
-    readonly property color ink: darkPage ? "#ece6da" : "#3a332a"
-    readonly property color inkSoft: darkPage ? "#9c9486" : "#847968"
-    readonly property color rule: darkPage ? "#36342f" : "#d2c6b1"
-    readonly property color chrome: darkPage ? "#000000" : "#242017"
-    readonly property color pageTop: darkPage ? "#171717" : "#f5eddf"
-    readonly property color pageMid: darkPage ? "#0d0d0e" : "#efe6d5"
-    readonly property color pageBottom: darkPage ? "#000000" : "#e6dbc6"
-    readonly property color pageBorder: darkPage ? "#303030" : "#c6b99f"
-    readonly property color spineTop: darkPage ? "#252525" : "#cbbeaa"
-    readonly property color spineMid: darkPage ? "#2f2f2f" : "#d8ccb7"
-    readonly property color spineBottom: darkPage ? "#1c1c1c" : "#c3b69f"
-    readonly property color spineLine: darkPage ? "#3a3a3a" : "#b9aa91"
-    readonly property string grainColor: darkPage ? "rgba(255,255,255,0.030)" : "rgba(120,100,70,0.035)"
-    readonly property var pageTypes: ["agenda", "lines", "grid", "dots", "blank"]
-    // The top bar carries the shape picker next to the pen in the open book,
-    // where the toolbar's own page selector is hidden.
-    readonly property var shapeTypes: ["lines", "grid", "dots", "blank"]
-    readonly property var shapeNames: [qsTr("Lines"), qsTr("Grid"),
-                                       qsTr("Dots"), qsTr("Blank")]
-    readonly property int shapeIndex: {
-        const i = shapeTypes.indexOf(backend.pageType)
-        return i >= 0 ? i : shapeTypes.indexOf("blank")
+    // Interface tokens: one calm dark frame around the paper. Only the
+    // Omarchy accent is borrowed from the desktop theme.
+    // Interface tokens follow noir-components' "night" palette: a quiet
+    // frame around the paper. The accent is Omarchy's, or Ajandist's gold foil.
+    QtObject {
+        id: ui
+        readonly property color bg: "#1a1b26"
+        readonly property color sunk: "#13141c"
+        readonly property color surface: "#1f2130"
+        readonly property color raised: "#24283b"
+        readonly property color overlay: "#24283b"
+        readonly property color border: "#2c3048"
+        readonly property color borderStrong: "#414868"
+        readonly property color text: "#c0caf5"
+        readonly property color textBody: "#a9b1d6"
+        readonly property color textMuted: "#7f88b3"
+        readonly property color textFaint: "#565f89"
+        readonly property color hover: Qt.rgba(0.75, 0.79, 0.96, 0.07)
+        readonly property color pressed: Qt.rgba(0.75, 0.79, 0.96, 0.12)
+        readonly property color danger: "#f7768e"
+        readonly property color cloth: "#561b2a"
+        readonly property color foil: "#d2a866"
+        readonly property int radiusSm: 8
+        readonly property int radius: 11
+        readonly property int radiusLg: 16
+        readonly property string font: "Noto Sans"
+        readonly property string serif: "Noto Serif, Liberation Serif"
+        readonly property string display: "Playfair Display"
+        readonly property string emoji: "Noto Color Emoji"
     }
-    readonly property var styleIds: ["plain", "book", "hand", "cursive", "print", "news", "typewriter", "mono"]
+
+    // Interface choices survive a restart; pages keep their own settings.
+    Settings {
+        id: prefs
+        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/ui.ini"
+        property alias darkPage: win.darkPage
+        property alias sidebarOpen: win.sidebarOpen
+        property alias monthPagesOptIn: win.monthIntroEnabled
+        property alias pageTurnEnabled: win.pageTurnEnabled
+        property bool sound: true
+    }
+
+    property bool darkPage: false
+    property bool sidebarOpen: true
+    property bool monthIntroEnabled: false
+    property bool pageTurnEnabled: true
+    readonly property bool turning: pageTurn.busy
+
+    // Turning by hand from a page edge.
+    function startPull(delta) {
+        if (!pageTurnEnabled || backend.coverMode)
+            return false
+        return pageTurn.beginDrag(delta)
+    }
+    function pullTo(amount) { pageTurn.dragTo(amount) }
+    function releasePull(commit) { pageTurn.endDrag(commit) }
+
+    // One day forward or back, turned in 3D when the book is open.
+    function turnDay(delta) {
+        if (backend.coverMode && delta > 0 && pageTurnEnabled) {
+            coverPage.turnToPlanner()
+            return
+        }
+        if (!pageTurnEnabled || backend.coverMode || win.drawMode)
+            backend.stepDay(delta)
+        else
+            pageTurn.turn(delta)
+    }
+    property bool eraserMode: false
+    readonly property color paper: darkPage ? "#141416" : "#f7f2e8"
+    readonly property color ink: darkPage ? "#ece6da" : "#2f2a23"
+    readonly property color inkSoft: darkPage ? "#8f897e" : "#8b8173"
+    readonly property color rule: darkPage ? "#34332f" : "#e2d8c6"
+    readonly property color pageTop: darkPage ? "#18181a" : "#faf6ee"
+    readonly property color pageBottom: darkPage ? "#111113" : "#f2ebdd"
+    readonly property color pageBorder: darkPage ? "#2a2a2d" : "#e0d5c1"
+    readonly property var pageTypes: ["agenda", "lines", "grid", "dots", "blank"]
     readonly property var pageTypeNames: [qsTr("Agenda"), qsTr("Lines"), qsTr("Grid"),
                                           qsTr("Dots"), qsTr("Blank")]
+    // In the open book the agenda already has the left page, so the notes
+    // page only offers the four paper patterns.
+    readonly property var shapeTypes: ["lines", "grid", "dots", "blank"]
+    readonly property var styleIds: ["plain", "book", "hand", "cursive", "print", "news", "typewriter", "mono"]
     readonly property var styleNames: [qsTr("Plain"), qsTr("Book"), qsTr("Handwriting"),
                                        qsTr("Cursive"), qsTr("Print"), qsTr("Newspaper"),
                                        qsTr("Typewriter"), qsTr("Mono")]
+    readonly property var inkColors: ["#2f2a23", "#8a6a4a", "#c0503f", "#d0892c",
+                                      "#4f7d52", "#3f6f95", "#7a5aa6"]
+
+    readonly property var labelDefs: [
+        { id: "important", name: qsTr("Important"), color: "#f7768e" },
+        { id: "work", name: qsTr("Work"), color: "#7aa2f7" },
+        { id: "personal", name: qsTr("Personal"), color: "#bb9af7" },
+        { id: "health", name: qsTr("Health"), color: "#73daca" },
+        { id: "family", name: qsTr("Family"), color: "#ff9e64" },
+        { id: "idea", name: qsTr("Idea"), color: "#e0af68" }
+    ]
+    function labelColor(id) {
+        for (let i = 0; i < labelDefs.length; ++i)
+            if (labelDefs[i].id === id)
+                return labelDefs[i].color
+        return ui.textMuted
+    }
+    function labelName(id) {
+        for (let i = 0; i < labelDefs.length; ++i)
+            if (labelDefs[i].id === id)
+                return labelDefs[i].name
+        return id
+    }
+
+    // Every month opens with its own colour, theme and a line to carry along.
+    readonly property var months: [
+        { color: "#5b84b1", theme: qsTr("Fresh starts"),
+          quote: qsTr("A new page does not ask what you did last year. It only asks what you will write today.") },
+        { color: "#c06c84", theme: qsTr("Kindness"),
+          quote: qsTr("Be as gentle with yourself as you are with the people you love.") },
+        { color: "#5f9e6e", theme: qsTr("Awakening"),
+          quote: qsTr("Small steps taken every day quietly become a road.") },
+        { color: "#c98bb0", theme: qsTr("Growth"),
+          quote: qsTr("Roots grow in the dark first. Trust the slow work.") },
+        { color: "#7fae4f", theme: qsTr("Energy"),
+          quote: qsTr("Begin with what is in your hands today. Energy grows once you move.") },
+        { color: "#d9a23f", theme: qsTr("Light"),
+          quote: qsTr("Long days are for big plans and slow evenings.") },
+        { color: "#d9774a", theme: qsTr("Courage"),
+          quote: qsTr("Courage is taking one more step while you are still unsure.") },
+        { color: "#c48f3b", theme: qsTr("Rest"),
+          quote: qsTr("Rest is not a reward for finishing. It is part of the work.") },
+        { color: "#9a7550", theme: qsTr("Focus"),
+          quote: qsTr("Do fewer things, and do them with your whole heart.") },
+        { color: "#b8643c", theme: qsTr("Change"),
+          quote: qsTr("Leaves fall so new ones have room. Let go of what weighs on you.") },
+        { color: "#7e6a9f", theme: qsTr("Gratitude"),
+          quote: qsTr("Write down three good things today. Tomorrow you will look for more.") },
+        { color: "#4f8090", theme: qsTr("Celebration"),
+          quote: qsTr("Look back at how far you came before you look ahead.") }
+    ]
+    readonly property int monthIndex: Number(backend.date.split("-")[1]) - 1
+    readonly property var monthTheme: months[Math.max(0, monthIndex)]
 
     property bool helpVisible: false
     property bool drawMode: false
     property QtObject calendar: datePicker
-    property string penColor: "#8a6a4a"
+    property string penColor: "#3f6f95"
     property int penWidth: 3
     property int eraserWidth: 16
-    property bool penPaletteOpen: false
+    // A sticker picked from the palette waits here until the page is clicked.
+    property string stickerGlyph: ""
+    // The selected note, sticker or picture on the page ("" when none).
+    property string selectedKind: ""
+    property int selectedIndex: -1
+    property Item selectedItem: null
+    function selectObject(kind, index) {
+        selectedKind = kind
+        selectedIndex = index
+    }
+    function clearSelection() {
+        selectedKind = ""
+        selectedIndex = -1
+        selectedItem = null
+    }
+    function removeSelected() {
+        const kind = selectedKind, index = selectedIndex
+        clearSelection()
+        if (kind === "note") backend.removeNote(index)
+        else if (kind === "image") backend.removeImage(index)
+        else if (kind === "sticker") backend.removeSticker(index)
+    }
+    Connections {
+        target: backend
+        function onDateChanged() { win.clearSelection() }
+        function onCoverModeChanged() { win.clearSelection() }
+    }
     // The note TextArea currently owning the selection; used to colour only
     // the selected text instead of the whole page.
     property var activeNoteEdit: null
@@ -66,6 +201,7 @@ ApplicationWindow {
     property int colorSelStart: -1
     property int colorSelEnd: -1
     property string colorSelText: ""
+    property var shownMonths: ({})
 
     // Remembers the selection even if pressing the toolbar button collapses
     // it. getText() later proves the stored range still holds those letters.
@@ -114,138 +250,119 @@ ApplicationWindow {
         return true
     }
 
-    // A wide window opens the book: schedule on the left, notes on the right.
-    // A narrow window keeps the familiar single sheet and its page selector.
-    readonly property bool spread: width >= 1400
+    function toast(text) {
+        toastText.text = text
+        toastBox.shown = true
+        toastTimer.restart()
+    }
+
+    function isoWeek(iso) {
+        const parts = iso.split("-")
+        const d = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])))
+        const day = d.getUTCDay() || 7
+        d.setUTCDate(d.getUTCDate() + 4 - day)
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+        return Math.ceil(((d - yearStart) / 86400000 + 1) / 7)
+    }
+
+    function showMonthIntro() {
+        monthIntro.show(win.monthIndex)
+    }
+
+    function markMonthSeen() {
+        const key = backend.notebookId + ":" + backend.date.substring(0, 7)
+        const next = Object.assign({}, shownMonths)
+        next[key] = true
+        shownMonths = next
+    }
+
+    function maybeShowMonthIntro() {
+        if (backend.coverMode || !monthIntroEnabled)
+            return
+        const key = backend.notebookId + ":" + backend.date.substring(0, 7)
+        if (shownMonths[key])
+            return
+        const next = Object.assign({}, shownMonths)
+        next[key] = true
+        shownMonths = next
+        showMonthIntro()
+    }
+
+    function startDrawing(on) {
+        drawMode = on
+        if (on)
+            stickerGlyph = ""
+        else
+            eraserMode = false
+    }
+
     readonly property bool compact: width < 900
-    property QtObject activeCanvas: backend.coverMode ? coverSheet.canvas
-                                                      : spread ? rightSheet.canvas
+    readonly property bool sidebarShown: sidebarOpen && width >= 1000
+    // A wide enough book area opens two pages: schedule left, notes right.
+    readonly property bool spread: bookArea.width >= 1060
+    property QtObject activeCanvas: spread ? rightSheet.canvas
                                                                : singleSheet.canvas
 
     // The chosen writing style follows every page, including new ones. Each
     // style uses a bundled font so it looks the same on every machine. Qt falls
     // back for missing glyphs, so a single family name is enough here.
-    property string textFont: backend.fontStyle === "book" ? "Noto Serif"
-                            : backend.fontStyle === "hand" ? "Caveat"
-                            : backend.fontStyle === "cursive" ? "Dancing Script"
-                            : backend.fontStyle === "print" ? "Patrick Hand"
-                            : backend.fontStyle === "news" ? "Playfair Display"
-                            : backend.fontStyle === "typewriter" ? "Courier Prime"
-                            : backend.fontStyle === "mono" ? "JetBrains Mono"
-                            : "Noto Sans"
+    function fontFor(style) {
+        return style === "book" ? "Noto Serif"
+             : style === "hand" ? "Caveat"
+             : style === "cursive" ? "Dancing Script"
+             : style === "print" ? "Patrick Hand"
+             : style === "news" ? "Playfair Display"
+             : style === "typewriter" ? "Courier Prime"
+             : style === "mono" ? "JetBrains Mono"
+             : "Noto Sans"
+    }
+    property string textFont: fontFor(backend.fontStyle)
     property bool textItalic: false
     property int textSize: backend.fontSize
     property color textColor: backend.textColor === "" ? win.ink : backend.textColor
 
-    // Drawing controls are shared by the roomy toolbar and the compact one,
-    // so split-screen users get the same tools on their own row.
-    Component {
-        id: drawTools
-        RowLayout {
-            spacing: win.compact ? 4 : 6
-            Label {
-                text: win.eraserMode ? qsTr("Eraser") : qsTr("Pen")
-                visible: win.drawMode
-                color: "#e6ddcc"
-                font.pixelSize: 12
-            }
-            // No colour dot is left on screen: the pen popup opens from the ✎
-            // button in the top row and closes as soon as a colour is picked.
-            Rectangle {
-                objectName: "penSizeDot"
-                visible: win.drawMode
-                width: Math.min(10, 4 + win.penWidth / 3)
-                height: width
-                radius: width / 2
-                color: "#e6ddcc"
-                opacity: 0.85
-                ToolTip.visible: penSizeDotMouse.containsMouse
-                ToolTip.text: qsTr("Pen size")
-                MouseArea {
-                    id: penSizeDotMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                }
-            }
-            SmallToolButton {
-                text: "▱"
-                checkable: true
-                checked: win.eraserMode
-                visible: win.drawMode
-                onClicked: {
-                    win.eraserMode = checked
-                    if (checked)
-                        win.penPaletteOpen = false
-                }
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Eraser")
-            }
-            SizeStepper {
-                objectName: "penSizeBox"
-                visible: win.drawMode
-                from: 1
-                to: 24
-                value: win.penWidth
-                onModified: function(value) { win.penWidth = value }
-            }
-            Label {
-                visible: win.drawMode
-                text: "•—•"
-                color: "#a99e8b"
-                font.pixelSize: 10
-                ToolTip.visible: sizeScaleMouse.containsMouse
-                ToolTip.text: qsTr("Small / large")
-                MouseArea {
-                    id: sizeScaleMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                }
-            }
-            SizeStepper {
-                objectName: "eraserSizeBox"
-                visible: win.drawMode
-                from: 6
-                to: 48
-                stepSize: 2
-                value: win.eraserWidth
-                onModified: function(value) { win.eraserWidth = value }
-            }
-            Rectangle {
-                objectName: "eraserSizeDot"
-                visible: win.drawMode
-                width: Math.min(12, 6 + win.eraserWidth / 6)
-                height: width
-                radius: 2
-                color: "transparent"
-                border.color: "#e6ddcc"
-                border.width: 1
-                ToolTip.visible: eraserSizeDotMouse.containsMouse
-                ToolTip.text: qsTr("Eraser size")
-                MouseArea {
-                    id: eraserSizeDotMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                }
-            }
-            SmallToolButton { text: "↶"; visible: win.drawMode; onClicked: activeCanvas.undo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Undo") }
-            SmallToolButton { text: "↷"; visible: win.drawMode; onClicked: activeCanvas.redo(); ToolTip.visible: hovered; ToolTip.text: qsTr("Redo") }
-            SmallToolButton { text: "⌫"; visible: win.drawMode; onClicked: activeCanvas.clear(); ToolTip.visible: hovered; ToolTip.text: qsTr("Clear") }
-        }
-    }
-
     // F1 and Ctrl-based keys keep the space bar and plain letters available
     // for writing, which is the whole point of a planner.
+    Shortcut {
+        sequences: [StandardKey.Delete, "Backspace"]
+        enabled: win.selectedKind !== "" && !win.typing
+        onActivated: win.removeSelected()
+    }
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
-    Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; enabled: !backend.coverMode; onActivated: win.drawMode = !win.drawMode }
+    Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; enabled: !backend.coverMode; onActivated: win.startDrawing(!win.drawMode) }
     Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: win.eraserMode = !win.eraserMode }
-    Shortcut { sequence: "Ctrl+Left"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(-1) }
-    Shortcut { sequence: "Ctrl+Right"; context: Qt.ApplicationShortcut; onActivated: backend.stepDay(1) }
+    // Plain arrows turn the page unless a text field has the caret; Esc
+    // leaves the text so the arrows work again. PageUp/PageDown always turn.
+    readonly property bool typing: activeFocusItem !== null && activeFocusItem.cursorPosition !== undefined
+    Shortcut { sequence: "Left"; enabled: !win.typing; onActivated: win.turnDay(-1) }
+    Shortcut { sequence: "Right"; enabled: !win.typing; onActivated: win.turnDay(1) }
+    Shortcut { sequence: "PgUp"; context: Qt.ApplicationShortcut; onActivated: win.turnDay(-1) }
+    Shortcut { sequence: "PgDown"; context: Qt.ApplicationShortcut; onActivated: win.turnDay(1) }
+    Shortcut { sequence: "Ctrl+Left"; context: Qt.ApplicationShortcut; onActivated: win.turnDay(-1) }
+    Shortcut { sequence: "Ctrl+Right"; context: Qt.ApplicationShortcut; onActivated: win.turnDay(1) }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; onActivated: backend.goToday() }
     Shortcut { sequence: "Ctrl+Home"; context: Qt.ApplicationShortcut; onActivated: backend.showCover() }
+    Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; onActivated: searchPanel.open() }
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: reminderDrawer.open() }
+    Shortcut { sequence: "Ctrl+B"; context: Qt.ApplicationShortcut; onActivated: win.sidebarOpen = !win.sidebarOpen }
+    Shortcut { sequence: "Ctrl+G"; context: Qt.ApplicationShortcut; onActivated: datePicker.openFor(backend.date) }
     Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.undo() }
     Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.redo() }
+    Shortcut {
+        sequence: "Escape"
+        enabled: win.stickerGlyph !== "" || win.drawMode || win.typing || win.selectedKind !== ""
+        onActivated: {
+            if (!win.typing && win.selectedKind !== "") {
+                win.clearSelection()
+            } else if (win.stickerGlyph !== "" || win.drawMode) {
+                win.stickerGlyph = ""
+                win.startDrawing(false)
+            } else {
+                win.contentItem.forceActiveFocus()
+            }
+        }
+    }
 
     // Right-to-left languages mirror the window; the Translator sets the
     // application's layout direction.
@@ -254,352 +371,369 @@ ApplicationWindow {
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
-        ColumnLayout {
+        RowLayout {
             anchors.fill: parent
             spacing: 0
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: win.compact ? 126 : 88
-                color: win.chrome
+            Sidebar {
+                id: sidebar
+                Layout.fillHeight: true
+                Layout.preferredWidth: win.sidebarShown ? 292 : 0
+                visible: win.sidebarShown
+            }
 
-                Column {
-                    anchors.fill: parent
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 0
+
+                // ── Top bar ────────────────────────────────────────────
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 64
 
                     RowLayout {
-                        width: parent.width
-                        height: 40
-                        spacing: win.compact ? 2 : 4
-                        anchors.margins: 6
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 4
 
-                        SmallToolButton {
-                            text: "◀"
-                            onClicked: backend.stepDay(-1)
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Previous day")
+                        IconButton {
+                            iconName: "sidebar"
+                            visible: win.width >= 1000
+                            tip: qsTr("Sidebar") + "  (Ctrl+B)"
+                            onClicked: win.sidebarOpen = !win.sidebarOpen
                         }
-                        SmallToolButton {
-                            text: qsTr("Today")
-                            onClicked: backend.goToday()
-                        }
-                        SmallToolButton {
-                            text: "▶"
-                            onClicked: backend.stepDay(1)
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Next day")
-                        }
-                        SmallToolButton {
-                            text: "▦"
-                            onClicked: datePicker.openFor(backend.date)
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Pick a date")
-                        }
-                        SmallToolButton {
-                            text: "⌂"
-                            visible: !backend.coverMode
-                            onClicked: backend.showCover()
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Cover page")
+                        Item { Layout.preferredWidth: win.width >= 1000 ? 6 : 0 }
+
+                        // Day navigation as one segmented pill.
+                        Rectangle {
+                            Layout.preferredHeight: 36
+                            Layout.preferredWidth: navRow.implicitWidth + 4
+                            radius: 18
+                            color: ui.raised
+                            border.color: ui.border
+                            Row {
+                                id: navRow
+                                anchors.centerIn: parent
+                                spacing: 0
+                                IconButton {
+                                    iconName: "chevron-left"
+                                    implicitHeight: 32
+                                    implicitWidth: 34
+                                    background: Rectangle { radius: 16; color: parent.hovered ? ui.hover : "transparent" }
+                                    tip: qsTr("Previous day") + "  (Ctrl+←)"
+                                    onClicked: win.turnDay(-1)
+                                }
+                                IconButton {
+                                    label: qsTr("Today")
+                                    implicitHeight: 32
+                                    background: Rectangle { radius: 16; color: parent.hovered ? ui.hover : "transparent" }
+                                    tip: "Ctrl+T"
+                                    onClicked: backend.goToday()
+                                }
+                                IconButton {
+                                    iconName: "chevron-right"
+                                    implicitHeight: 32
+                                    implicitWidth: 34
+                                    background: Rectangle { radius: 16; color: parent.hovered ? ui.hover : "transparent" }
+                                    tip: qsTr("Next day") + "  (Ctrl+→)"
+                                    onClicked: win.turnDay(1)
+                                }
+                            }
                         }
 
+                        // The date doubles as the calendar button.
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            MouseArea {
-                                anchors.fill: parent
+
+                            AbstractButton {
+                                id: dateButton
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width, dateColumn.implicitWidth + 28)
+                                height: 48
                                 hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
+                                focusPolicy: Qt.NoFocus
                                 onClicked: datePicker.openFor(backend.date)
-                            }
-                            Label {
-                                anchors.fill: parent
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: backend.coverMode ? qsTr("Cover") + " · " + backend.coverYear
-                                                        : backend.longDate
-                                color: "#f2eadb"
-                                font.family: "Noto Serif, Liberation Serif"
-                                font.bold: true
-                                font.pixelSize: win.compact ? 13 : 15
-                                elide: Text.ElideRight
+                                ToolTip.visible: hovered
+                                ToolTip.delay: 600
+                                ToolTip.text: qsTr("Pick a date") + "  (Ctrl+G)"
+                                background: Rectangle {
+                                    radius: ui.radius
+                                    color: dateButton.hovered ? ui.hover : "transparent"
+                                    Behavior on color { ColorAnimation { duration: 120 } }
+                                }
+                                contentItem: Column {
+                                    id: dateColumn
+                                    spacing: 1
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: 8
+                                        Text {
+                                            text: backend.coverMode ? qsTr("Cover") + " · " + backend.coverYear
+                                                                    : backend.longDate
+                                            color: ui.text
+                                            font.pixelSize: win.compact ? 15 : 17
+                                            font.weight: Font.DemiBold
+                                            elide: Text.ElideRight
+                                            width: Math.min(implicitWidth, dateButton.parent.width - 60)
+                                        }
+                                        Icon {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            name: "chevron-down"
+                                            size: 14
+                                            color: ui.textMuted
+                                        }
+                                    }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: backend.coverMode
+                                              ? backend.notebookName
+                                              : qsTr("Week %1").arg(win.isoWeek(backend.date))
+                                        color: ui.textMuted
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                    }
+                                }
                             }
                         }
 
-                        SmallToolButton {
-                            id: penToolButton
-                            objectName: "penToolButton"
-                            text: "✎"
-                            visible: !backend.coverMode
-                            checkable: true
-                            checked: win.drawMode
-                            onClicked: {
-                                win.drawMode = checked
-                                win.penPaletteOpen = checked
-                                if (checked)
-                                    penColorPalette.open()
-                                else
-                                    penColorPalette.close()
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Draw")
+                        IconButton {
+                            iconName: "search"
+                            checked: searchPanel.opened
+                            tip: qsTr("Search") + "  (Ctrl+F)"
+                            onClicked: searchPanel.open()
                         }
-                        // Page shape right beside the pen: in the open book the
-                        // second-row page selector is hidden, so the notes page
-                        // keeps its pattern control up here instead.
-                        SmallComboBox {
-                            id: noteShapeBox
-                            objectName: "noteShapeBox"
-                            visible: win.spread && !backend.coverMode
-                            Layout.preferredWidth: 104
-                            Layout.alignment: Qt.AlignVCenter
-                            model: win.shapeNames
-                            currentIndex: 0
-                            Material.foreground: "#f2eadb"
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Page shape")
-                            Binding {
-                                target: noteShapeBox
-                                property: "currentIndex"
-                                value: win.shapeIndex
-                                restoreMode: Binding.RestoreNone
-                            }
-                            onActivated: function(index) {
-                                backend.setPageType(win.shapeTypes[index])
-                            }
+                        IconButton {
+                            iconName: "book"
+                            checked: backend.coverMode
+                            tip: qsTr("Cover page") + "  (Ctrl+Home)"
+                            onClicked: backend.coverMode ? backend.openNotebook() : backend.showCover()
                         }
-                        SmallToolButton {
-                            id: settingsButton
-                            objectName: "settingsButton"
-                            text: "⚙"
-                            onClicked: settingsMenu.opened ? settingsMenu.close() : settingsMenu.open()
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Settings")
-                        }
-                        SmallToolButton {
-                            text: "♟"
+                        IconButton {
+                            id: remindersButton
+                            iconName: "bell"
+                            badge: {
+                                let n = 0
+                                for (let i = 0; i < backend.reminders.length; ++i)
+                                    if (!backend.reminders[i].fired)
+                                        ++n
+                                return n
+                            }
+                            tip: qsTr("Reminders") + "  (Ctrl+N)"
                             onClicked: reminderDrawer.open()
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Reminders")
                         }
-                    }
-
-                    RowLayout {
-                        width: parent.width
-                        height: win.compact ? 42 : 44
-                        visible: !backend.coverMode
-                        spacing: win.compact ? 4 : 7
-                        anchors.margins: 6
-
-                        // Flat, compact controls: the dropdowns and the size
-                        // stepper sit in one row, centred, with no headings.
-                        SmallComboBox {
-                            model: win.pageTypeNames
-                            visible: !win.spread
-                            Layout.preferredWidth: win.compact ? 88 : 118
-                            Layout.alignment: Qt.AlignVCenter
-                            currentIndex: win.pageTypes.indexOf(backend.pageType)
-                            onActivated: function(index) { backend.setPageType(win.pageTypes[index]) }
-                        }
-                        SmallComboBox {
-                            model: win.styleNames
-                            Layout.preferredWidth: win.compact ? 110 : 118
-                            Layout.alignment: Qt.AlignVCenter
-                            currentIndex: win.styleIds.indexOf(backend.fontStyle)
-                            onActivated: function(index) { backend.setFontStyle(win.styleIds[index]) }
-                        }
-                        SmallToolButton {
-                            id: textColorButton
-                            objectName: "textColorButton"
-                            text: qsTr("Colors")
-                            Layout.alignment: Qt.AlignVCenter
-                            onClicked: {
-                                // Capture selection now, before focus moves to the popup.
-                                win.captureNoteSelection()
-                                textColorPalette.open()
-                            }
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Text colour")
-                        }
-                        SizeStepper {
-                            objectName: "fontSizeBox"
-                            Layout.alignment: Qt.AlignVCenter
-                            from: 11
-                            to: 24
-                            value: backend.fontSize
-                            onModified: function(value) { backend.setFontSize(value) }
-                        }
-                        // The spacer keeps the drawing tools together on the
-                        // right instead of letting them spread over the row.
-                        Item { Layout.fillWidth: true }
-                        Loader {
-                            Layout.preferredWidth: item ? item.implicitWidth : 0
-                            Layout.preferredHeight: 40
-                            sourceComponent: win.compact ? null : drawTools
-                        }
-                    }
-
-                    // A split screen gets its own row for the drawing tools.
-                    RowLayout {
-                        width: parent.width
-                        height: 40
-                        visible: win.compact && !backend.coverMode
-                        spacing: 4
-                        anchors.margins: 6
-                        Item { Layout.fillWidth: true }
-                        Loader {
-                            Layout.preferredWidth: item ? item.implicitWidth : 0
-                            Layout.preferredHeight: 40
-                            sourceComponent: win.compact ? drawTools : null
+                        IconButton {
+                            id: settingsButton
+                            iconName: "sliders"
+                            checked: settingsMenu.opened
+                            tip: qsTr("Settings")
+                            onClicked: settingsMenu.toggle()
                         }
                     }
                 }
-            }
 
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                // ── Book ───────────────────────────────────────────────
+                Item {
+                    id: bookArea
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
 
-                Row {
-                    anchors.fill: parent
-                    spacing: 0
+                    FormatBar {
+                        id: formatBar
+                        z: 10
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.compact ? 6 : 16
+                        visible: !backend.coverMode
+                    }
 
                     Item {
-                        width: win.spread ? (parent.width - 14) / 2 : parent.width
-                        height: parent.height
+                        id: book
+                        anchors.fill: parent
+                        anchors.topMargin: backend.coverMode ? 4 : formatBar.height + 8
+                        z: pageTurn.busy ? 2 : 0
+                        anchors.leftMargin: win.compact ? 10 : 22
+                        anchors.rightMargin: win.compact ? 10 : 22
+                        anchors.bottomMargin: win.compact ? 10 : 20
+                        visible: !backend.coverMode
+
+                        readonly property int gap: win.spread ? 12 : 0
+                        readonly property int spiralSpace: win.spread ? 0 : 16
 
                         PaperSheet {
                             id: singleSheet
                             objectName: "singleSheet"
-                            anchors.fill: parent
-                            visible: !win.spread && !backend.coverMode
+                            x: book.spiralSpace
+                            width: parent.width - book.spiralSpace
+                            height: parent.height
+                            visible: !win.spread
                             side: "single"
                             drawHere: true
                             pageSource: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
-                            onTurn: function(delta) { backend.stepDay(delta) }
+                            onTurn: function(delta) { win.turnDay(delta) }
                         }
 
                         PaperSheet {
                             id: leftSheet
                             objectName: "leftSheet"
-                            anchors.fill: parent
-                            visible: win.spread && !backend.coverMode
+                            width: (parent.width - book.gap) / 2
+                            height: parent.height
+                            visible: win.spread
                             side: "left"
                             pageSource: "qrc:/AgendaPage.qml"
-                            onTurn: function(delta) { backend.stepDay(delta) }
+                            onTurn: function(delta) { win.turnDay(delta) }
                         }
-                    }
-
-                    // The shadowed gutter between the two halves of the book.
-                    Rectangle {
-                        width: 14
-                        height: parent.height
-                        visible: win.spread && !backend.coverMode
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: win.spineBottom }
-                            GradientStop { position: 0.5; color: win.spineTop }
-                            GradientStop { position: 1.0; color: win.spineBottom }
-                        }
-                    }
-
-                    Item {
-                        width: win.spread ? (parent.width - 14) / 2 : 0
-                        height: parent.height
-                        visible: win.spread && !backend.coverMode
 
                         PaperSheet {
                             id: rightSheet
                             objectName: "rightSheet"
-                            anchors.fill: parent
+                            x: (parent.width + book.gap) / 2
+                            width: (parent.width - book.gap) / 2
+                            height: parent.height
+                            visible: win.spread
                             side: "right"
                             drawHere: true
                             pageSource: "qrc:/NotesPage.qml"
-                            onTurn: function(delta) { backend.stepDay(delta) }
+                            onTurn: function(delta) { win.turnDay(delta) }
+                        }
+
+                        PageTurn {
+                            id: pageTurn
+                            anchors.fill: parent
+                            z: 25
+                            singlePage: singleSheet
+                            leftPage: leftSheet
+                            rightPage: rightSheet
+                            spread: win.spread
+                        }
+
+                        // The coil holds both halves of the open book, or
+                        // runs down the bound edge of a single sheet.
+                        SpiralBinding {
+                            z: 20
+                            x: win.spread ? (parent.width - width) / 2 : 0
+                            width: win.spread ? 44 : 34
+                            y: 18
+                            height: parent.height - 36
+                            twoPages: win.spread
                         }
                     }
-                }
 
-                // The opening sheet sits above the book until the user turns
-                // forward. It is a single sheet even in the wide spread so the
-                // year and the identity card get room to breathe.
-                PaperSheet {
-                    id: coverSheet
-                    objectName: "coverSheet"
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(940, parent.width - (win.compact ? 24 : 80))
-                    height: parent.height
-                    visible: backend.coverMode
-                    side: "single"
-                    drawHere: false
-                    pageSource: "qrc:/CoverPage.qml"
-                    onTurn: function(delta) {
-                        if (delta > 0)
-                            backend.openNotebook()
-                    }
-                }
-
-                Rectangle {
-                    id: banner
-                    visible: false
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 16
-                    z: 20
-                    width: Math.min(420, parent.width - 32)
-                    height: 48
-                    radius: Math.min(6, theme.radius)
-                    color: win.chrome
-                    border.color: theme.accent
-                    Label {
-                        id: bannerText
-                        anchors.centerIn: parent
-                        width: parent.width - 20
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        color: "#f5eee0"
-                    }
-                    Timer {
-                        id: bannerTimer
-                        interval: 5000
-                        onTriggered: banner.visible = false
-                    }
-                }
-
-                Connections {
-                    target: backend
-                    function onReminderTriggered(title) {
-                        bannerText.text = title
-                        banner.visible = true
-                        bannerTimer.restart()
-                    }
-                    function onCoverModeChanged() {
-                        if (backend.coverMode) {
-                            win.drawMode = false
-                            win.eraserMode = false
-                            win.penPaletteOpen = false
-                            win.clearNoteSelection()
+                    // The opening sheet sits above the book until the user turns
+                    // forward. It is a single sheet even in the wide spread so the
+                    // year and the identity card get room to breathe.
+                    CoverPage {
+                        id: coverPage
+                        anchors.fill: parent
+                        anchors.topMargin: 4
+                        anchors.bottomMargin: win.compact ? 8 : 16
+                        // Stays up while it fades, so the planner appears
+                        // through it instead of snapping in.
+                        visible: backend.coverMode || coverFade.running
+                        NumberAnimation {
+                            id: coverFade
+                            target: coverPage
+                            property: "opacity"
+                            from: 1
+                            to: 0
+                            duration: 320
+                            easing.type: Easing.OutCubic
+                        }
+                        Connections {
+                            target: backend
+                            function onCoverModeChanged() {
+                                if (backend.coverMode) {
+                                    coverFade.stop()
+                                    coverPage.opacity = 1
+                                } else {
+                                    coverFade.restart()
+                                }
+                            }
                         }
                     }
-                }
-            }
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: win.compact ? 26 : 30
-                color: win.chrome
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: backend.status
-                    color: "#a99e8b"
-                    font.pixelSize: 12
-                    elide: Text.ElideRight
+                    MonthIntro {
+                        id: monthIntro
+                        anchors.fill: parent
+                        z: 30
+                    }
+
+                    // Toasts: reminders, save notices and short hints.
+                    Rectangle {
+                        id: toastBox
+                        property bool shown: false
+                        z: 40
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: shown ? parent.height - height - 28 : parent.height + 10
+                        opacity: shown ? 1 : 0
+                        width: Math.min(toastRow.implicitWidth + 36, parent.width - 32)
+                        height: 44
+                        radius: 22
+                        color: ui.overlay
+                        border.color: ui.borderStrong
+                        Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                        Row {
+                            id: toastRow
+                            anchors.centerIn: parent
+                            spacing: 10
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: theme.accent
+                            }
+                            Text {
+                                id: toastText
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: ui.text
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                                width: Math.min(implicitWidth, toastBox.parent.width - 90)
+                            }
+                        }
+                        Timer {
+                            id: toastTimer
+                            interval: 4200
+                            onTriggered: toastBox.shown = false
+                        }
+                    }
                 }
             }
         }
 
+        Connections {
+            target: backend
+            function onReminderTriggered(title) { win.toast(qsTr("Reminder") + ": " + title) }
+            function onStatusChanged() {
+                if (backend.status !== "")
+                    win.toast(backend.status)
+            }
+            function onCoverModeChanged() {
+                if (backend.coverMode) {
+                    win.startDrawing(false)
+                    win.stickerGlyph = ""
+                    win.clearNoteSelection()
+                } else {
+                    // Opening the planner goes straight to the day; the month
+                    // you open into counts as already seen.
+                    win.markMonthSeen()
+                }
+            }
+            function onDateChanged() { win.maybeShowMonthIntro() }
+            function onSoundEnabledChanged() { prefs.sound = backend.soundEnabled }
+        }
+
+        SearchPanel {
+            id: searchPanel
+        }
+
         ReminderDrawer {
             id: reminderDrawer
+            objectName: "reminderDrawer"
             z: 30
         }
 
@@ -607,268 +741,116 @@ ApplicationWindow {
             z: 40
         }
 
+
         DatePicker {
             id: datePicker
             objectName: "datePicker"
             z: 50
         }
 
-        // Sound, dark page and help share one small menu so the top bar stays
-        // short; the menu's heading names the group.
-        Popup {
-            id: settingsMenu
-            objectName: "settingsMenu"
-            width: 188
-            padding: 8
-            modal: false
-            focus: true
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-            onOpened: {
-                const p = settingsButton.mapToItem(win.contentItem,
-                                                   settingsButton.width,
-                                                   settingsButton.height)
-                x = Math.max(8, Math.min(p.x - width, win.width - width - 8))
-                y = p.y + 4
-            }
+        FileDialog {
+            id: exportDialog
+            title: qsTr("Export everything")
+            fileMode: FileDialog.SaveFile
+            defaultSuffix: "zip"
+            nameFilters: [qsTr("Zip archive") + " (*.zip)"]
+            currentFolder: StandardPaths.writableLocation(StandardPaths.DocumentsLocation)
+            selectedFile: currentFolder + "/" + backend.suggestedArchiveName()
+            onAccepted: backend.exportArchive(selectedFile)
+        }
+
+        FileDialog {
+            id: importDialog
+            title: qsTr("Import from a .zip")
+            fileMode: FileDialog.OpenFile
+            nameFilters: [qsTr("Zip archive") + " (*.zip)"]
+            onAccepted: importConfirm.open()
+        }
+
+        // Import replaces what is here, so it asks once and says what happens.
+        Dialog {
+            id: importConfirm
+            objectName: "importConfirm"
+            anchors.centerIn: Overlay.overlay
+            width: Math.min(440, win.width - 40)
+            modal: true
+            padding: 24
+            Overlay.modal: Rectangle { color: "#99000000" }
             background: Rectangle {
-                color: win.chrome
-                border.color: theme.accent
-                radius: Math.min(6, theme.radius)
+                radius: ui.radiusLg
+                color: ui.overlay
+                border.color: ui.borderStrong
             }
             contentItem: ColumnLayout {
-                spacing: 2
-
-                Label {
-                    Layout.leftMargin: 8
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 4
-                    text: qsTr("Settings")
-                    color: "#f2eadb"
-                    font.bold: true
+                spacing: 12
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Replace your planners with this file?")
+                    color: ui.text
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Your current planners are saved to a backup first, so you can go back.")
+                    color: ui.textBody
                     font.pixelSize: 13
+                    lineHeight: 1.3
+                    wrapMode: Text.Wrap
                 }
-                Rectangle {
+                RowLayout {
+                    Layout.topMargin: 8
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: win.rule
-                    opacity: 0.45
-                }
-
-                Item {
-                    objectName: "settingsSound"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 4
-                        color: soundMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                    spacing: 8
+                    Item { Layout.fillWidth: true }
+                    IconButton {
+                        label: qsTr("Cancel")
+                        tint: ui.textMuted
+                        onClicked: importConfirm.close()
                     }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
-                        Label { text: "♪"; color: "#f2eadb"; font.pixelSize: 14 }
-                        Label {
-                            text: qsTr("Sound")
-                            color: "#f2eadb"
-                            font.pixelSize: 12
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: backend.soundEnabled ? "✓" : ""
-                            color: theme.accent
-                            font.pixelSize: 13
-                        }
-                    }
-                    MouseArea {
-                        id: soundMouse
-                        objectName: "settingsSoundMouse"
-                        anchors.fill: parent
+                    AbstractButton {
+                        implicitWidth: importLabel.implicitWidth + 32
+                        implicitHeight: 36
                         hoverEnabled: true
                         onClicked: {
-                            const on = !backend.soundEnabled
-                            backend.setSoundEnabled(on)
-                            if (on)
-                                backend.playPageSound()
+                            importConfirm.close()
+                            win.startDrawing(false)
+                            backend.importArchive(importDialog.selectedFile)
                         }
-                    }
-                }
-
-                Item {
-                    objectName: "settingsDark"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 4
-                        color: darkMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
-                        Label {
-                            text: win.darkPage ? "☀" : "☾"
-                            color: "#f2eadb"
-                            font.pixelSize: 14
-                        }
-                        Label {
-                            text: qsTr("Dark page")
-                            color: "#f2eadb"
-                            font.pixelSize: 12
-                            Layout.fillWidth: true
-                        }
-                        Label {
-                            text: win.darkPage ? "✓" : ""
+                        background: Rectangle {
+                            radius: 18
                             color: theme.accent
+                            opacity: parent.hovered ? 0.9 : 1
+                        }
+                        contentItem: Text {
+                            id: importLabel
+                            text: qsTr("Replace and import")
+                            color: theme.accentForeground
                             font.pixelSize: 13
-                        }
-                    }
-                    MouseArea {
-                        id: darkMouse
-                        objectName: "settingsDarkMouse"
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: win.darkPage = !win.darkPage
-                    }
-                }
-
-                Item {
-                    objectName: "settingsHelp"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 4
-                        color: helpMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-                    }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
-                        Label { text: "?"; color: "#f2eadb"; font.pixelSize: 14 }
-                        Label {
-                            text: qsTr("Help")
-                            color: "#f2eadb"
-                            font.pixelSize: 12
-                            Layout.fillWidth: true
-                        }
-                    }
-                    MouseArea {
-                        id: helpMouse
-                        objectName: "settingsHelpMouse"
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            settingsMenu.close()
-                            win.helpVisible = true
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
                         }
                     }
                 }
             }
         }
 
-        // Pen colours appear only while the ✎ button is pressed. Nothing
-        // coloured stays on the toolbar once a colour has been picked.
-        Popup {
-            id: penColorPalette
-            objectName: "penColorPalette"
-            width: 104
-            height: 34
-            padding: 6
-            modal: false
-            focus: false
-            onOpened: {
-                const p = penToolButton.mapToItem(win.contentItem, 0, penToolButton.height)
-                x = Math.min(p.x, win.width - width - 8)
-                y = p.y + 4
-            }
-            onClosed: win.penPaletteOpen = false
-            background: Rectangle {
-                color: win.chrome
-                border.color: theme.accent
-                radius: Math.min(6, theme.radius)
-            }
-            contentItem: Row {
-                spacing: 5
-                Repeater {
-                    model: ["#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                    delegate: Rectangle {
-                        objectName: "penColorSwatch"
-                        width: 16
-                        height: 16
-                        radius: 8
-                        color: modelData
-                        border.width: win.penColor === modelData ? 2 : 0
-                        border.color: theme.accent
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                win.penColor = modelData
-                                win.eraserMode = false
-                                penColorPalette.close()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Opens right under the writing heading, as a small "Renkler" palette.
-        Popup {
-            id: textColorPalette
-            objectName: "textColorPalette"
-            width: 148
-            height: 38
-            padding: 6
-            modal: false
-            focus: false
-            onOpened: {
-                const p = textColorButton.mapToItem(win.contentItem, 0, textColorButton.height)
-                x = p.x
-                y = p.y + 4
-            }
-            background: Rectangle {
-                color: win.chrome
-                border.color: theme.accent
-                radius: Math.min(6, theme.radius)
-            }
-            contentItem: Row {
-                spacing: 4
-                Repeater {
-                    model: ["", "#3a332a", "#8a6a4a", "#a44a3f", "#4f6b52", "#42637a"]
-                    delegate: Rectangle {
-                        width: 18
-                        height: 18
-                        radius: 9
-                        color: modelData === "" ? win.ink : modelData
-                        border.width: backend.textColor === modelData ? 2 : 0
-                        border.color: theme.accent
-                        ToolTip.visible: colorMouse.containsMouse
-                        ToolTip.text: modelData === "" ? qsTr("Auto") : modelData
-                        MouseArea {
-                            id: colorMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onClicked: {
-                                win.applyNoteColor(modelData)
-                                textColorPalette.close()
-                            }
-                        }
-                    }
-                }
-            }
+        SettingsMenu {
+            id: settingsMenu
+            anchorItem: settingsButton
         }
     }
 
     onDrawModeChanged: {
-        if (!drawMode) {
-            penPaletteOpen = false
-            penColorPalette.close()
-        }
+        if (!drawMode)
+            eraserMode = false
+        clearSelection()
+    }
+    onStickerGlyphChanged: {
+        if (stickerGlyph !== "")
+            toast(qsTr("Click on the page to place the sticker. Esc cancels."))
     }
 
     Component.onCompleted: {
@@ -878,6 +860,7 @@ ApplicationWindow {
             width = Screen.width - 32
         if (height > Screen.height - 32)
             height = Screen.height - 32
+        backend.setSoundEnabled(prefs.sound)
         backend.playPageSound()
     }
 }

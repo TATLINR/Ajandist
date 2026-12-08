@@ -3,9 +3,11 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFileInfo>
 #include <QTextStream>
+#include <QUrl>
 
-int runCli(const QStringList &args, const Backend &backend) {
+int runCli(const QStringList &args, Backend &backend) {
     QTextStream out(stdout);
     QTextStream err(stderr);
 
@@ -15,8 +17,18 @@ int runCli(const QStringList &args, const Backend &backend) {
         out << "Usage: ajandist <command> [options]\n"
                "  export --json   Print every page, drawing and reminder as JSON\n"
                "  list --json     Print the list of page dates and reminders\n"
+               "  import-stickers FILE...  Cut sticker sheets into the sticker library\n"
                "  help            Show this help\n";
         return 0;
+    }
+    if (args.first() == "import-stickers") {
+        int total = 0;
+        for (const QString &file : args.mid(1)) {
+            const int count = backend.importStickerSheet(QUrl::fromLocalFile(QFileInfo(file).absoluteFilePath()));
+            out << file << ": " << count << "\n";
+            total += count;
+        }
+        return total > 0 ? 0 : 1;
     }
     if (!args.contains("--json")) {
         err << "ajandist: this command needs --json\n";

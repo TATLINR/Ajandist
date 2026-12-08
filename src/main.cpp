@@ -54,7 +54,8 @@ int main(int argc, char *argv[]) {
     for (int i = 0; i < argc; ++i)
         args << QString::fromLocal8Bit(argv[i]);
     const bool headless = args.size() > 1 &&
-                          (args.at(1) == "export" || args.at(1) == "list" || args.at(1) == "help");
+                          (args.at(1) == "export" || args.at(1) == "list" || args.at(1) == "help"
+                           || args.at(1) == "import-stickers");
     if (headless)
         qputenv("QT_QPA_PLATFORM", "offscreen");
 

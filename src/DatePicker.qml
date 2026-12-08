@@ -1,26 +1,41 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // An on-screen month grid: click a day to open that page, with no keyboard
 // needed. Weekday and month names come from the desktop's locale.
 Popup {
     id: picker
-    width: 340
-    height: 366
+    width: 360
+    height: 420
     modal: true
     focus: true
     padding: 0
+    anchors.centerIn: Overlay.overlay
+
+    Overlay.modal: Rectangle { color: "#99000000" }
+
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 160 }
+        NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 200; easing.type: Easing.OutCubic }
+    }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 }
+    }
+
     background: Rectangle {
-        color: win.chrome
-        radius: Math.min(8, theme.radius)
-        border.color: "#4a4132"
+        color: ui.overlay
+        radius: ui.radiusLg
+        border.color: ui.borderStrong
     }
 
     property var shown: new Date()
     property int shownYear: shown.getFullYear()
     property int shownMonth: shown.getMonth()
+    readonly property var marks: {
+        backend.revision
+        return backend.monthMarks(shownYear, shownMonth + 1)
+    }
 
     function isoOf(date) {
         return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
@@ -57,36 +72,35 @@ Popup {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 8
+        anchors.margins: 18
+        spacing: 10
 
         RowLayout {
             Layout.fillWidth: true
-            SmallToolButton { text: "◀"; enabled: picker.canShift(-1); onClicked: picker.shiftMonth(-1) }
-            Label {
+            Text {
                 Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
                 // Locale.monthName counts months from zero, so shownMonth maps
                 // straight to Ocak..Aralık without shifting a month ahead.
                 text: Qt.locale().monthName(picker.shownMonth, Locale.LongFormat) + " " + picker.shownYear
-                color: "#f2eadb"
-                font.family: "Noto Serif, Liberation Serif"
-                font.pixelSize: 16
-                font.bold: true
+                color: ui.text
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
             }
-            SmallToolButton { text: "▶"; enabled: picker.canShift(1); onClicked: picker.shiftMonth(1) }
+            IconButton { iconName: "chevron-left"; enabled: picker.canShift(-1); onClicked: picker.shiftMonth(-1) }
+            IconButton { iconName: "chevron-right"; enabled: picker.canShift(1); onClicked: picker.shiftMonth(1) }
         }
 
         Row {
             Layout.fillWidth: true
             Repeater {
                 model: 7
-                delegate: Label {
-                    width: (picker.width - 40) / 7
+                delegate: Text {
+                    width: (picker.width - 36) / 7
                     horizontalAlignment: Text.AlignHCenter
-                    text: Qt.locale().dayName(index + 1, Locale.ShortFormat)
-                    color: "#a99e8b"
+                    text: Qt.locale().dayName((index + 1) % 7, Locale.ShortFormat)
+                    color: index >= 5 ? ui.textFaint : ui.textMuted
                     font.pixelSize: 11
+                    font.weight: Font.Medium
                 }
             }
         }
@@ -96,37 +110,60 @@ Popup {
             Layout.fillHeight: true
             rows: 6
             columns: 7
-            spacing: 2
 
             Repeater {
                 model: 42
-                delegate: Item {
-                    width: (picker.width - 40) / 7
-                    height: 36
+                delegate: AbstractButton {
+                    id: cell
+                    width: (picker.width - 36) / 7
+                    height: 42
                     property var day: picker.cellDate(index, picker.shownYear, picker.shownMonth)
-                    property bool inYear: day !== null &&
-                                          day.getFullYear() === Number(backend.coverYear)
+                    readonly property bool inYear: day !== null &&
+                                                   day.getFullYear() === Number(backend.coverYear)
+                    readonly property bool selected: day !== null && picker.isoOf(day) === backend.date
+                    readonly property bool today: day !== null && picker.isoOf(day) === Qt.formatDate(new Date(), "yyyy-MM-dd")
+                    readonly property var mark: day ? picker.marks[day.getDate() - 1] : null
+                    enabled: day !== null && inYear
+                    hoverEnabled: true
+                    onClicked: {
+                        backend.setDate(picker.isoOf(day))
+                        picker.close()
+                    }
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 4
-                        color: day && picker.isoOf(day) === backend.date ? "#8a6a4a" : "transparent"
-                        border.color: inYear && picker.isoOf(day) === Qt.formatDate(new Date(), "yyyy-MM-dd")
-                                      ? theme.accent : "transparent"
-                        border.width: 1
-                    }
-                    Label {
+                    background: Rectangle {
                         anchors.centerIn: parent
-                        text: day ? day.getDate() : ""
-                        opacity: inYear ? 1 : 0.28
-                        color: day && picker.isoOf(day) === backend.date ? "#fff6e4" : "#e6ddcc"
+                        width: 36
+                        height: 36
+                        radius: 18
+                        color: cell.selected ? theme.accent : cell.hovered ? ui.hover : "transparent"
+                        border.width: cell.today && !cell.selected ? 1.5 : 0
+                        border.color: theme.accent
                     }
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: day !== null && inYear
-                        onClicked: {
-                            backend.setDate(picker.isoOf(day))
-                            picker.close()
+                    contentItem: Item {
+                        Text {
+                            anchors.centerIn: parent
+                            text: cell.day ? cell.day.getDate() : ""
+                            opacity: cell.inYear ? 1 : 0.28
+                            color: cell.selected ? theme.accentForeground : cell.today ? theme.accent : ui.text
+                            font.pixelSize: 13
+                            font.weight: cell.selected || cell.today ? Font.Bold : Font.Normal
+                        }
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 6
+                            spacing: 2
+                            Repeater {
+                                model: cell.mark ? (cell.mark.labels.length ? cell.mark.labels.slice(0, 3)
+                                                                            : (cell.mark.used ? [""] : [])) : []
+                                delegate: Rectangle {
+                                    width: 4
+                                    height: 4
+                                    radius: 2
+                                    color: modelData === "" ? (cell.selected ? theme.accentForeground : ui.textMuted)
+                                                            : win.labelColor(modelData)
+                                }
+                            }
                         }
                     }
                 }
@@ -136,24 +173,34 @@ Popup {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            Button {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 30
-                font.pixelSize: 12
-                padding: 4
-                text: qsTr("Today")
+            Item { Layout.fillWidth: true }
+            IconButton {
+                label: qsTr("Close")
+                tint: ui.textMuted
+                onClicked: picker.close()
+            }
+            AbstractButton {
+                implicitWidth: todayText.implicitWidth + 32
+                implicitHeight: 34
+                hoverEnabled: true
                 onClicked: {
                     backend.goToday()
                     picker.close()
                 }
-            }
-            Button {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 30
-                font.pixelSize: 12
-                padding: 4
-                text: qsTr("Close")
-                onClicked: picker.close()
+                background: Rectangle {
+                    radius: 17
+                    color: theme.accent
+                    opacity: parent.hovered ? 0.9 : 1
+                }
+                contentItem: Text {
+                    id: todayText
+                    text: qsTr("Today")
+                    color: theme.accentForeground
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
         }
     }

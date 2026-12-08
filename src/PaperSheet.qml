@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
+import QtQuick.Layouts
 
 // One physical sheet of the book. In a wide window two of these sit side by
 // side; otherwise a single sheet fills the page area.
@@ -12,113 +12,195 @@ Item {
     property bool drawHere: false
     property alias canvas: drawingCanvas
 
+    readonly property bool dayHeader: true
+    // The bound edge needs room for the spiral holes.
+    readonly property int bindMargin: 22
+
     signal turn(int delta)
 
-    Rectangle {
-        anchors.fill: paper
-        anchors.topMargin: 8
-        anchors.leftMargin: 8
-        z: 0
-        radius: Math.min(6, theme.radius)
-        color: "#000000"
-        opacity: 0.3
+    // Layered soft shadow; plain rectangles work on every renderer.
+    Repeater {
+        model: 4
+        delegate: Rectangle {
+            anchors.fill: paper
+            anchors.margins: -index * 2
+            anchors.topMargin: -index * 2 + 3 + index * 2
+            anchors.bottomMargin: -index * 2 - 4 - index * 2
+            radius: paper.radius + index * 2
+            color: "#000000"
+            opacity: (win.darkPage ? 0.22 : 0.13) / (index + 1)
+        }
     }
 
     Rectangle {
         id: paper
         anchors.fill: parent
-        anchors.margins: win.compact ? 6 : 12
-        z: 1
-        radius: Math.min(3, theme.radius)
+        radius: 14
         border.color: win.pageBorder
         border.width: 1
         gradient: Gradient {
             GradientStop { position: 0.0; color: win.pageTop }
-            GradientStop { position: 0.55; color: win.pageMid }
             GradientStop { position: 1.0; color: win.pageBottom }
         }
 
-        // Faint paper grain, fixed in place so it never shimmers.
-        Canvas {
-            id: grain
-            anchors.fill: parent
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-                ctx.fillStyle = win.grainColor
-                let seed = 7
-                for (let i = 0; i < 900; ++i) {
-                    seed = (seed * 1103515245 + 12345) & 0x7fffffff
-                    const x = (seed % 1000) / 1000 * width
-                    seed = (seed * 1103515245 + 12345) & 0x7fffffff
-                    const y = (seed % 1000) / 1000 * height
-                    ctx.fillRect(x, y, 1.2, 1.2)
+    }
+
+    // A soft fold shadow on the bound edge.
+    Rectangle {
+        visible: sheet.side === "left" || sheet.side === "right" || sheet.side === "single"
+        anchors.top: paper.top
+        anchors.bottom: paper.bottom
+        anchors.topMargin: 1
+        anchors.bottomMargin: 1
+        x: sheet.side === "left" ? paper.width - width - 1 : 1
+        width: 34
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: sheet.side === "left" ? "transparent" : Qt.rgba(0, 0, 0, win.darkPage ? 0.35 : 0.07) }
+            GradientStop { position: 1.0; color: sheet.side === "left" ? Qt.rgba(0, 0, 0, win.darkPage ? 0.35 : 0.07) : "transparent" }
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: paper
+        anchors.leftMargin: (win.compact ? 14 : 26) + (sheet.side === "left" ? 0 : sheet.bindMargin)
+        anchors.rightMargin: (win.compact ? 14 : 26) + (sheet.side === "left" ? sheet.bindMargin : 0)
+        anchors.topMargin: win.compact ? 12 : 20
+        anchors.bottomMargin: win.compact ? 10 : 18
+        spacing: win.compact ? 8 : 12
+
+        // Day heading: large date on the planning page, a quiet title on
+        // the notes page so both halves of the book line up.
+        RowLayout {
+            id: header
+            Layout.fillWidth: true
+            Layout.preferredHeight: win.compact ? 44 : 56
+            visible: sheet.dayHeader
+            spacing: 14
+
+            readonly property var parts: backend.date.split("-")
+            readonly property var day: new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+
+            Text {
+                visible: sheet.side !== "right"
+                text: header.parts[2]
+                color: win.ink
+                font.family: ui.serif
+                font.pixelSize: win.compact ? 36 : 46
+                font.weight: Font.Bold
+                Layout.alignment: Qt.AlignVCenter
+            }
+            ColumnLayout {
+                spacing: 0
+                Layout.alignment: Qt.AlignVCenter
+                Text {
+                    text: sheet.side === "right" ? qsTr("Notes")
+                                                 : Qt.locale().dayName(header.day.getDay(), Locale.LongFormat)
+                    color: win.ink
+                    font.pixelSize: win.compact ? 14 : 16
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: sheet.side === "right"
+                          ? win.pageTypeNames[Math.max(0, win.pageTypes.indexOf(
+                                backend.pageType === "agenda" ? "blank" : backend.pageType))]
+                          : Qt.locale().monthName(header.day.getMonth(), Locale.LongFormat) + " " + header.parts[0]
+                    color: win.inkSoft
+                    font.pixelSize: 12
                 }
             }
-            Component.onCompleted: requestPaint()
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            Connections { target: win; function onDarkPageChanged() { grain.requestPaint() } }
+            Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+
+            // Labels of the day as soft chips; the notes page shows the
+            // sticker hint instead.
+            Row {
+                visible: sheet.side !== "right"
+                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                spacing: 6
+                Repeater {
+                    model: backend.labels
+                    delegate: Rectangle {
+                        height: 24
+                        width: chipText.implicitWidth + 24
+                        radius: 12
+                        color: Qt.alpha(win.labelColor(modelData), win.darkPage ? 0.25 : 0.16)
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 5
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 6
+                                height: 6
+                                radius: 3
+                                color: win.labelColor(modelData)
+                            }
+                            Text {
+                                id: chipText
+                                text: win.labelName(modelData)
+                                color: win.ink
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        // The bound edge: outer left on a single/left sheet, gutter on the
-        // right of the left sheet when the book is open.
         Rectangle {
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 18
-            visible: sheet.side !== "left"
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: win.spineTop }
-                GradientStop { position: 0.5; color: win.spineMid }
-                GradientStop { position: 1.0; color: win.spineBottom }
-            }
-        }
-        Rectangle {
-            x: 18
-            width: 1
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            color: win.spineLine
-            visible: sheet.side !== "left"
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 18
-            visible: sheet.side === "left"
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: win.spineBottom }
-                GradientStop { position: 0.5; color: win.spineMid }
-                GradientStop { position: 1.0; color: win.spineTop }
-            }
-        }
-        Rectangle {
-            anchors.right: parent.right
-            anchors.rightMargin: 18
-            width: 1
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            color: win.spineLine
-            visible: sheet.side === "left"
+            visible: sheet.dayHeader
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: win.rule
         }
 
         Item {
             id: pageSurface
-            anchors.fill: parent
-            anchors.leftMargin: win.compact ? (sheet.side === "left" ? 10 : 22)
-                                            : (sheet.side === "left" ? 16 : 30)
-            anchors.rightMargin: win.compact ? (sheet.side === "left" ? 22 : 10)
-                                             : (sheet.side === "left" ? 30 : 16)
-            anchors.topMargin: win.compact ? 8 : 14
-            anchors.bottomMargin: win.compact ? 8 : 16
+            Layout.fillWidth: true
+            Layout.fillHeight: true
             transform: Translate { id: flipShift; x: 0 }
 
             Loader {
                 anchors.fill: parent
                 source: sheet.pageSource
+            }
+
+            NoteLayer {
+                anchors.fill: parent
+                z: 2.5
+                visible: sheet.drawHere
+                enabled: sheet.drawHere
+            }
+
+            ImageLayer {
+                anchors.fill: parent
+                z: 3
+                visible: sheet.drawHere
+                enabled: sheet.drawHere
+            }
+
+            StickerLayer {
+                anchors.fill: parent
+                z: 4
+                visible: sheet.drawHere
+                enabled: sheet.drawHere
+            }
+
+            // A click anywhere on the page that does not land on a page
+            // object lets go of the selection. The handler only watches
+            // (a passive grab), so the click still reaches what is below.
+            Item {
+                anchors.fill: parent
+                z: 50
+                enabled: sheet.drawHere && win.selectedKind !== ""
+                TapHandler {
+                    gesturePolicy: TapHandler.DragThreshold
+                    onTapped: function(point) {
+                        const chosen = win.selectedItem
+                        if (!chosen || !chosen.hitScene(point.scenePosition))
+                            win.clearSelection()
+                    }
+                }
             }
 
             // Drawings live on the page they were made on and reload with it.
@@ -136,83 +218,113 @@ Item {
                 eraserWidth: win.eraserWidth
             }
         }
+    }
 
-        // Only the outer edge of a sheet turns the page; the gutter is quiet.
-        MouseArea {
-            anchors.left: parent.left
-            anchors.leftMargin: 2
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
+    // Only the outer edge of a sheet turns the page; the gutter is quiet.
+    component TurnZone: MouseArea {
+        id: zone
+        property int delta: 1
+        // Grab the page edge and pull: the page follows the hand. A plain
+        // click still turns it.
+        property real pressX: 0
+        property bool pulling: false
+        property bool pulled_: false
+        width: 30
+        anchors.top: paper.top
+        anchors.bottom: paper.bottom
+        anchors.topMargin: 80
+        anchors.bottomMargin: 80
+        z: 7
+        enabled: !win.drawMode && win.stickerGlyph === ""
+        hoverEnabled: true
+        preventStealing: true
+        cursorShape: pulling ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        function pulled(mouseX) {
+            const along = delta > 0 ? pressX - mouseX : mouseX - pressX
+            return along / (sheet.width * 0.85)
+        }
+        onPressed: function(mouse) {
+            pressX = mouse.x
+            pulling = false
+            pulled_ = false
+        }
+        onPositionChanged: function(mouse) {
+            if (!pressed)
+                return
+            if (!pulling && pulled(mouse.x) * sheet.width > 10 && win.pageTurnEnabled)
+                pulling = pulled_ = win.startPull(delta)
+            if (pulling)
+                win.pullTo(pulled(mouse.x))
+        }
+        onReleased: function(mouse) {
+            if (pulling) {
+                // Let go past a third of the way, or with a flick, and it turns.
+                win.releasePull(pulled(mouse.x) > 0.3)
+                pulling = false
+            }
+        }
+        onCanceled: {
+            if (pulling)
+                win.releasePull(false)
+            pulling = false
+        }
+        onClicked: {
+            if (!pulled_)
+                sheet.turn(delta)
+        }
+        Rectangle {
+            anchors.centerIn: parent
             width: 28
-            z: 7
-            visible: sheet.side !== "right"
-            enabled: !win.drawMode && sheet.side !== "right"
-            hoverEnabled: true
-            onClicked: sheet.turn(-1)
-            Rectangle {
-                anchors.fill: parent
-                radius: 4
-                color: win.darkPage ? "#f2eadb" : "#8a6a4a"
-                opacity: parent.containsMouse ? 0.12 : 0
-            }
-            Label {
+            height: 28
+            radius: 14
+            color: win.darkPage ? "#2a2a2e" : "#ffffff"
+            border.color: win.pageBorder
+            opacity: zone.containsMouse ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            Icon {
                 anchors.centerIn: parent
-                text: "‹"
+                name: zone.delta < 0 ? "chevron-left" : "chevron-right"
+                size: 16
                 color: win.inkSoft
-                font.pixelSize: 26
-                opacity: parent.containsMouse ? 1 : 0.25
             }
         }
-        MouseArea {
-            anchors.right: parent.right
-            anchors.rightMargin: 2
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: 28
-            z: 7
-            visible: sheet.side !== "left"
-            enabled: !win.drawMode && sheet.side !== "left"
-            hoverEnabled: true
-            onClicked: sheet.turn(1)
-            Rectangle {
-                anchors.fill: parent
-                radius: 4
-                color: win.darkPage ? "#f2eadb" : "#8a6a4a"
-                opacity: parent.containsMouse ? 0.12 : 0
-            }
-            Label {
-                anchors.centerIn: parent
-                text: "›"
-                color: win.inkSoft
-                font.pixelSize: 26
-                opacity: parent.containsMouse ? 1 : 0.25
-            }
-        }
+    }
+    TurnZone {
+        anchors.left: paper.left
+        anchors.leftMargin: sheet.side === "single" ? 22 : 2
+        visible: sheet.side === "left" || sheet.side === "single"
+        delta: -1
+    }
+    TurnZone {
+        anchors.right: paper.right
+        anchors.rightMargin: 2
+        visible: sheet.side !== "left"
+        delta: 1
+    }
 
-        ParallelAnimation {
-            id: flip
-            NumberAnimation {
-                target: pageSurface
-                property: "opacity"
-                from: 0.45
-                to: 1
-                duration: 240
-                easing.type: Easing.OutQuad
-            }
-            NumberAnimation {
-                target: flipShift
-                property: "x"
-                from: 14
-                to: 0
-                duration: 240
-                easing.type: Easing.OutQuad
-            }
+    ParallelAnimation {
+        id: flip
+        NumberAnimation {
+            target: pageSurface
+            property: "opacity"
+            from: 0.35
+            to: 1
+            duration: 260
+            easing.type: Easing.OutCubic
         }
+        NumberAnimation {
+            target: flipShift
+            property: "x"
+            from: 16
+            to: 0
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+    }
 
-        Connections {
-            target: backend
-            function onPageChanged() { drawingCanvas.load() }
-            function onDateChanged() { flip.start() }
-        }
+    Connections {
+        target: backend
+        function onPageChanged() { drawingCanvas.load() }
+        function onDateChanged() { if (!win.turning) flip.start() }
     }
 }

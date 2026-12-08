@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny" width="306" height="329" viewBox="101 89 306 329">
+<defs><radialGradient id="g1" cx="0.42" cy="0.32" r="0.8" fx="0.42" fy="0.32"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#efe6dc"/></radialGradient><linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#97cf73"/><stop offset="1" stop-color="#4f9a4a"/></linearGradient><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa9c0"/><stop offset="1" stop-color="#ec6d94"/></linearGradient></defs>
+<g opacity="0.14" transform="translate(4 8)"><ellipse cx="200" cy="375" rx="28" ry="15" fill="#2b1d16" stroke="#2b1d16" stroke-width="32" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="292" cy="375" rx="28" ry="15" fill="#2b1d16" stroke="#2b1d16" stroke-width="32" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M138 315.8 C138 152.2 354 152.2 354 315.8 C354 400.5 138 400.5 138 315.8 Z" fill="#2b1d16" stroke="#2b1d16" stroke-width="32.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M318 330 C330 270 336 220 356 150" fill="none" stroke="#2b1d16" stroke-width="33" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0 Q22.5 -15 50 0 Q22.5 15 0 0 Z" fill="#2b1d16" stroke="#2b1d16" stroke-width="29" stroke-linejoin="round" stroke-linecap="round" transform="translate(336 250) rotate(-20)"/>
+<path d="M-30 -12 Q-36 38 0 46 Q36 38 30 -12 L17 4 L0 -26 L-17 4 Z" fill="#2b1d16" stroke="#2b1d16" stroke-width="29.2" stroke-linejoin="round" stroke-linecap="round" transform="translate(358 130) scale(0.9)"/>
+<ellipse cx="142" cy="340" rx="21" ry="16" fill="#2b1d16" stroke="#2b1d16" stroke-width="32" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 142 340)"/>
+<ellipse cx="322" cy="340" rx="21" ry="16" fill="#2b1d16" stroke="#2b1d16" stroke-width="32" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-40 322 340)"/></g>
+<g><ellipse cx="200" cy="375" rx="28" ry="15" fill="#ffffff" stroke="#ffffff" stroke-width="32" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="292" cy="375" rx="28" ry="15" fill="#ffffff" stroke="#ffffff" stroke-width="32" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M138 315.8 C138 152.2 354 152.2 354 315.8 C354 400.5 138 400.5 138 315.8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="32.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M318 330 C330 270 336 220 356 150" fill="none" stroke="#ffffff" stroke-width="33" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0 Q22.5 -15 50 0 Q22.5 15 0 0 Z" fill="#ffffff" stroke="#ffffff" stroke-width="29" stroke-linejoin="round" stroke-linecap="round" transform="translate(336 250) rotate(-20)"/>
+<path d="M-30 -12 Q-36 38 0 46 Q36 38 30 -12 L17 4 L0 -26 L-17 4 Z" fill="#ffffff" stroke="#ffffff" stroke-width="29.2" stroke-linejoin="round" stroke-linecap="round" transform="translate(358 130) scale(0.9)"/>
+<ellipse cx="142" cy="340" rx="21" ry="16" fill="#ffffff" stroke="#ffffff" stroke-width="32" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 142 340)"/>
+<ellipse cx="322" cy="340" rx="21" ry="16" fill="#ffffff" stroke="#ffffff" stroke-width="32" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-40 322 340)"/></g>
+<g><ellipse cx="200" cy="375" rx="28" ry="15" fill="url(#g1)" stroke="#4a3a33" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="292" cy="375" rx="28" ry="15" fill="url(#g1)" stroke="#4a3a33" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M138 315.8 C138 152.2 354 152.2 354 315.8 C354 400.5 138 400.5 138 315.8 Z" fill="url(#g1)" stroke="#4a3a33" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="180" cy="314.1" rx="17" ry="10" fill="#f6a1a1" opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="312" cy="314.1" rx="17" ry="10" fill="#f6a1a1" opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="206" cy="296.1" rx="9" ry="11" fill="#4a3a33" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="209" cy="292.1" r="3.2" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="286" cy="296.1" rx="9" ry="11" fill="#4a3a33" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="289" cy="292.1" r="3.2" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M239 322.1 L253 322.1" fill="none" stroke="#4a3a33" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M318 330 C330 270 336 220 356 150" fill="none" stroke="#5c9a46" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0 Q22.5 -15 50 0 Q22.5 15 0 0 Z" fill="url(#g2)" stroke="#3b6b33" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" transform="translate(336 250) rotate(-20)"/>
+<path d="M3 0 Q25 -2 43 0" fill="none" stroke="#3b6b33" stroke-width="2" opacity="0.7" stroke-linejoin="round" stroke-linecap="round" transform="translate(336 250) rotate(-20)"/>
+<path d="M-30 -12 Q-36 38 0 46 Q36 38 30 -12 L17 4 L0 -26 L-17 4 Z" fill="url(#g3)" stroke="#a83960" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" transform="translate(358 130) scale(0.9)"/>
+<path d="M-17 4 Q-6 22 0 40 M17 4 Q6 22 0 40" fill="none" stroke="#a83960" stroke-width="2.3" opacity="0.6" stroke-linejoin="round" stroke-linecap="round" transform="translate(358 130) scale(0.9)"/>
+<path d="M-22 -2 Q-24 18 -14 30" fill="none" stroke="#ffffff" stroke-width="4.2" opacity="0.45" stroke-linejoin="round" stroke-linecap="round" transform="translate(358 130) scale(0.9)"/>
+<ellipse cx="142" cy="340" rx="21" ry="16" fill="url(#g1)" stroke="#4a3a33" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 142 340)"/>
+<ellipse cx="322" cy="340" rx="21" ry="16" fill="url(#g1)" stroke="#4a3a33" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" transform="rotate(-40 322 340)"/></g>
+</svg>
