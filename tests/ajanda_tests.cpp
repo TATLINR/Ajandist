@@ -363,6 +363,32 @@ private slots:
         QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("Birinci\nİkinci\n"));
     }
 
+    void selectionStylePersistsOnlyOnSelectedText()
+    {
+        QQmlEngine engine;
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }", QUrl());
+        std::unique_ptr<QObject> obj(comp.create());
+        QVERIFY(obj);
+        auto *doc = obj->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(doc && doc->textDocument());
+        doc->textDocument()->setPlainText("Merhaba dünya");
+
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            backend.setSelectionFontStyle(doc, 8, 13, "hand");
+            backend.storePageText(doc);
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        reopened.openNotebook();
+        QVERIFY(reopened.pageText().contains("Caveat"));
+        QVERIFY(reopened.pageText().contains("Merhaba"));
+        QVERIFY(reopened.pageText().contains("dünya"));
+    }
+
     void photoFrameResizeAndDeleteWorkInUi()
     {
         QTemporaryDir dir;

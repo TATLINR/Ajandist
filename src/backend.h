@@ -101,6 +101,8 @@ public:
     Q_INVOKABLE void setTextColor(const QString &color);
     Q_INVOKABLE void setSelectionColor(QQuickTextDocument *document, int start, int end,
                                        const QString &color);
+    Q_INVOKABLE void setSelectionFontStyle(QQuickTextDocument *document, int start, int end,
+                                           const QString &style);
     Q_INVOKABLE int toggleBulletList(QQuickTextDocument *document, int start, int end);
     Q_INVOKABLE int handleBulletReturn(QQuickTextDocument *document, int cursorPos);
     Q_INVOKABLE bool isBulletLine(QQuickTextDocument *document, int cursorPos) const;

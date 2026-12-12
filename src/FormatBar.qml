@@ -65,7 +65,10 @@ Rectangle {
             ToolTip.visible: hovered && !stylePopup.opened
             ToolTip.delay: 500
             ToolTip.text: qsTr("Writing style")
-            onClicked: stylePopup.opened ? stylePopup.close() : stylePopup.open()
+            onClicked: {
+                win.captureNoteSelection()
+                stylePopup.opened ? stylePopup.close() : stylePopup.open()
+            }
             background: Rectangle {
                 radius: 17
                 color: stylePopup.opened ? ui.pressed : styleButton.hovered ? ui.hover : "transparent"
@@ -117,7 +120,7 @@ Rectangle {
                         leftPadding: 10
                         topPadding: 4
                         bottomPadding: 6
-                        text: qsTr("Writing style")
+                        text: win.colorSelTarget ? qsTr("Style the selection") : qsTr("Writing style")
                         color: ui.textMuted
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -131,7 +134,7 @@ Rectangle {
                             height: 56
                             hoverEnabled: true
                             onClicked: {
-                                backend.setFontStyle(modelData)
+                                win.applyNoteStyle(modelData)
                                 stylePopup.close()
                             }
                             background: Rectangle {

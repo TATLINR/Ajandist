@@ -268,6 +268,23 @@ ApplicationWindow {
         return true
     }
 
+    // Changes the font style of just the captured selection; with no selection
+    // it sets the page's default writing style.
+    function applyNoteStyle(style) {
+        if (!captureNoteSelection()) {
+            backend.setFontStyle(style)
+            return false
+        }
+        backend.setSelectionFontStyle(colorSelTarget.textDocument,
+                                      colorSelStart, colorSelEnd, style)
+        if (colorSelTarget.slotIndex !== undefined)
+            backend.storeSlotText(colorSelTarget.slotIndex,
+                                  colorSelTarget.textDocument)
+        else
+            backend.storePageText(colorSelTarget.textDocument)
+        return true
+    }
+
     function toggleNotesBullet() {
         const page = spread ? rightSheet.pageItem : singleSheet.pageItem
         if (!page || !page.editor) {

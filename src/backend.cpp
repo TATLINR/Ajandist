@@ -40,14 +40,36 @@ QStringList emptySlots() {
     return result;
 }
 
-// Plain notes stay plain; only a document with explicit coloured runs is
-// stored as HTML, so ordinary writing remains readable in the JSON file.
+bool hasInlineFormatting(const QTextDocument *doc) {
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next()) {
+        for (auto it = b.begin(); !it.atEnd(); ++it) {
+            const QTextCharFormat fmt = it.fragment().charFormat();
+            if (fmt.hasProperty(QTextFormat::ForegroundBrush)
+                || fmt.hasProperty(QTextFormat::FontFamilies)
+                || fmt.hasProperty(QTextFormat::FontFamily))
+                return true;
+        }
+    }
+    return false;
+}
+
+QString fontFamilyForStyle(const QString &style) {
+    if (style == "book") return QStringLiteral("Noto Serif");
+    if (style == "hand") return QStringLiteral("Caveat");
+    if (style == "cursive") return QStringLiteral("Dancing Script");
+    if (style == "print") return QStringLiteral("Patrick Hand");
+    if (style == "news") return QStringLiteral("Playfair Display");
+    if (style == "typewriter") return QStringLiteral("Courier Prime");
+    if (style == "mono") return QStringLiteral("JetBrains Mono");
+    if (style == "plain") return QStringLiteral("Noto Sans");
+    return QString();
+}
+
+// Plain notes stay plain; only a document with explicit coloured or styled
+// runs is stored as HTML, so ordinary writing remains readable in JSON.
 // Temporary photo-avoidance margins are stripped so saved HTML stays pure.
 QString storedText(const QTextDocument *doc) {
-    const QString html = doc->toHtml();
-    const bool hasColor = html.contains(QStringLiteral("color:#"))
-                          || html.contains(QStringLiteral("color:rgb"));
-    if (!hasColor)
+    if (!hasInlineFormatting(doc))
         return doc->toPlainText();
     std::unique_ptr<QTextDocument> clean(doc->clone());
     QTextCursor c(clean.get());
@@ -351,6 +373,21 @@ void Backend::setSelectionColor(QQuickTextDocument *document, int start, int end
         format.clearForeground();
     else
         format.setForeground(QColor(color));
+    cursor.mergeCharFormat(format);
+}
+
+void Backend::setSelectionFontStyle(QQuickTextDocument *document, int start, int end,
+                                    const QString &style) {
+    if (!document || !document->textDocument() || start == end)
+        return;
+    const QString family = fontFamilyForStyle(style);
+    if (family.isEmpty())
+        return;
+    QTextCursor cursor(document->textDocument());
+    cursor.setPosition(start);
+    cursor.setPosition(end, QTextCursor::KeepAnchor);
+    QTextCharFormat format;
+    format.setFontFamilies({family});
     cursor.mergeCharFormat(format);
 }
 
