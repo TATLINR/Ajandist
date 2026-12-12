@@ -89,7 +89,14 @@ ApplicationWindow {
         else
             pageTurn.turn(delta)
     }
-    property bool eraserMode: false
+    property string drawTool: "pen" // "pen", "highlighter", "shape" or "eraser"
+    readonly property bool eraserMode: drawTool === "eraser"
+    readonly property bool highlighterMode: drawTool === "highlighter"
+    readonly property bool shapeMode: drawTool === "shape"
+    property string drawShape: "triangle"
+    readonly property var shapeKinds: ["triangle", "rect", "circle", "heart", "star", "arrow"]
+    readonly property var shapeNames: [qsTr("Triangle"), qsTr("Square"), qsTr("Circle"),
+                                       qsTr("Heart"), qsTr("Star"), qsTr("Arrow")]
     readonly property color paper: darkPage ? "#141416" : "#f7f2e8"
     readonly property color ink: darkPage ? "#ece6da" : "#2f2a23"
     readonly property color inkSoft: darkPage ? "#8f897e" : "#8b8173"
@@ -109,6 +116,14 @@ ApplicationWindow {
                                        qsTr("Typewriter"), qsTr("Mono")]
     readonly property var inkColors: ["#2f2a23", "#8a6a4a", "#c0503f", "#d0892c",
                                       "#4f7d52", "#3f6f95", "#7a5aa6"]
+    readonly property var penColors: ["#000000", "#ffffff", "#6b7280", "#8a6a4a",
+                                      "#c0503f", "#e05a8c", "#d9772c", "#e0b42c",
+                                      "#4f7d52", "#2c9c8c", "#3f6f95", "#2a3f7d",
+                                      "#7a5aa6", "#9d3b5c"]
+    readonly property var quickPenColors: ["#000000", "#ffffff", "#c0503f",
+                                           "#4f7d52", "#3f6f95", "#7a5aa6"]
+    readonly property var highlighterColors: ["#f7e052", "#ff9ec7", "#7ee081",
+                                              "#76d7ff", "#ffb366", "#d2a8ff"]
 
     readonly property var labelDefs: [
         { id: "important", name: qsTr("Important"), color: "#f7768e" },
@@ -166,6 +181,8 @@ ApplicationWindow {
     property QtObject calendar: datePicker
     property string penColor: "#3f6f95"
     property int penWidth: 3
+    property string highlighterColor: "#f7e052"
+    property int highlighterWidth: 18
     property int eraserWidth: 16
     // A sticker picked from the palette waits here until the page is clicked.
     property string stickerGlyph: ""
@@ -197,6 +214,7 @@ ApplicationWindow {
     // The note TextArea currently owning the selection; used to colour only
     // the selected text instead of the whole page.
     property var activeNoteEdit: null
+    property bool onBulletLine: false
     property var colorSelTarget: null
     property int colorSelStart: -1
     property int colorSelEnd: -1
@@ -250,6 +268,39 @@ ApplicationWindow {
         return true
     }
 
+    function toggleNotesBullet() {
+        const page = spread ? rightSheet.pageItem : singleSheet.pageItem
+        if (!page || !page.editor) {
+            if (!spread && backend.pageType === "agenda") {
+                backend.setPageType("lines")
+            }
+            return
+        }
+        const edit = page.editor
+        const start = edit.selectionStart
+        const end = edit.selectionEnd
+        const hasSel = start !== end
+        const pos = backend.toggleBulletList(edit.textDocument,
+                                             hasSel ? start : edit.cursorPosition,
+                                             hasSel ? end : edit.cursorPosition)
+        edit.forceActiveFocus()
+        if (pos >= 0)
+            edit.cursorPosition = pos
+        backend.storePageText(edit.textDocument)
+        win.onBulletLine = backend.isBulletLine(edit.textDocument, edit.cursorPosition)
+    }
+
+    function addPhotoAuto(fileUrl) {
+        startDrawing(false)
+        const sheet = spread ? rightSheet : singleSheet
+        const page = sheet.pageItem
+        const bounds = (page && page.textBounds) ? page.textBounds()
+                       : { top: 0, bottom: 0, width: sheet.width, height: sheet.height }
+        if (backend.addImageAuto(fileUrl, bounds.width, bounds.height,
+                                 bounds.top, bounds.bottom))
+            selectObject("image", backend.images.length - 1)
+    }
+
     function toast(text) {
         toastText.text = text
         toastBox.shown = true
@@ -292,8 +343,8 @@ ApplicationWindow {
         drawMode = on
         if (on)
             stickerGlyph = ""
-        else
-            eraserMode = false
+        else if (drawTool === "eraser")
+            drawTool = "pen"
     }
 
     readonly property bool compact: width < 900
@@ -331,7 +382,9 @@ ApplicationWindow {
     Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: Qt.quit() }
     Shortcut { sequence: "Ctrl+D"; context: Qt.ApplicationShortcut; enabled: !backend.coverMode; onActivated: win.startDrawing(!win.drawMode) }
-    Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: win.eraserMode = !win.eraserMode }
+    Shortcut { sequence: "Ctrl+L"; context: Qt.ApplicationShortcut; enabled: !win.drawMode && !backend.coverMode; onActivated: win.toggleNotesBullet() }
+    Shortcut { sequence: "Ctrl+H"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: win.drawTool = win.drawTool === "highlighter" ? "pen" : "highlighter" }
+    Shortcut { sequence: "Ctrl+E"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: win.drawTool = win.drawTool === "eraser" ? "pen" : "eraser" }
     // Plain arrows turn the page unless a text field has the caret; Esc
     // leaves the text so the arrows work again. PageUp/PageDown always turn.
     readonly property bool typing: activeFocusItem !== null && activeFocusItem.cursorPosition !== undefined
@@ -844,8 +897,8 @@ ApplicationWindow {
     }
 
     onDrawModeChanged: {
-        if (!drawMode)
-            eraserMode = false
+        if (!drawMode && drawTool === "eraser")
+            drawTool = "pen"
         clearSelection()
     }
     onStickerGlyphChanged: {

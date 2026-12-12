@@ -71,11 +71,17 @@ dilini canlı takip eder.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Bitişik, Baskı, Gazete, Daktilo ve
   Tek Aralıklı; her ad menüde kendi yazı tipiyle görünür. Boyut 11–24 arası
   `−` / `+` ile ayarlanır. Yazı tipleri uygulamanın içinde gelir.
-- **Yazı renkleri:** Renk noktası paleti açar. Bir yazı seçiliyse renk yalnız o
-  kısma uygulanır; seçim yoksa sayfanın mürekkep rengi değişir.
-- **Çizim:** `Çiz` (`Ctrl+D`) araç çubuğunu kalem moduna çevirir: kalem/silgi,
-  renkler, boyut kaydırıcısı, geri al, yinele ve temizle. `Bitti` veya `Esc`
-  yazmaya döner. Silgi çizginin yalnız üzerine gelen kısmını siler.
+- **Yazı renkleri ve madde listesi:** Renk noktası paleti açar. Bir yazı
+  seçiliyse renk yalnız o kısma uygulanır; seçim yoksa sayfanın mürekkep rengi
+  değişir. Madde listesi düğmesi (`Ctrl+L`) seçili satırları madde işaretli
+  (`• `) hâle getirir; `Enter` yeni madde açar, boş maddede `Enter` listeden
+  çıkar.
+- **Çizim:** `Çiz` (`Ctrl+D`) araç çubuğunu çizim moduna çevirir: kalem,
+  fosforlu kalem (`Ctrl+H`), şekiller (üçgen, kare, yuvarlak, kalp, yıldız,
+  ok), silgi (`Ctrl+E`), siyah ve beyaz dâhil 14 kalem rengi, boyut kaydırıcısı,
+  geri al, yinele ve temizle. Fosforlu kalem yarı saydam vurgulamalar çizer ve
+  kendi renk paletine sahiptir. `Bitti` veya `Esc` yazmaya döner. Silgi
+  çizginin yalnız üzerine gelen kısmını siler.
 - **Kapak:** Uygulama kapalı bir ajandayla açılır ve kapak kendiliğinden açılır:
   bordo bez cilt, altın varak Ajandist amblemi, yıl ve lastik bant. Kapağın
   içinde isim ve yıl durur; yıl dört hanelidir, 2026 ve sonrası seçilebilir.
@@ -96,8 +102,9 @@ dilini canlı takip eder.
   aktar` ile ertesi güne kopyalanır; bugünkü sayfada ok işaretiyle
   "yarına aktarıldı" olarak kalır.
 - **Resimler:** Araç satırındaki resim düğmesi sayfaya PNG, JPEG, GIF veya WebP
-  ekler. Resim sürüklenip köşesinden büyütülür; dosya ajandanın kendi klasörüne
-  kopyalanır.
+  ekler. Resim sayfa içinde serbestçe sürüklenip köşesinden büyütülür, araç
+  çubuğundan Polaroid, Klasik, Eskitme, Bantlı ya da Koyu çerçeve eklenebilir;
+  dosya ajandanın kendi klasörüne kopyalanır.
 - **Dışa / içe aktarma:** Ayarlar'dan bütün ajandalar, resimler ve
   hatırlatıcılar tek bir `.zip` olarak dışa aktarılır. İçe aktarma önce mevcut
   veriyi `backups/` klasörüne yedekler.
@@ -124,7 +131,9 @@ dilini canlı takip eder.
 | `Ctrl+Home` | Kapak sayfasına dön |
 | `Ctrl+B` | Kenar çubuğunu aç/kapat |
 | `Ctrl+N` | Yeni hatırlatıcı |
+| `Ctrl+L` | Madde listesi aç/kapat |
 | `Ctrl+D` | Çizim modunu aç/kapat |
+| `Ctrl+H` | Fosforlu kalemi aç/kapat |
 | `Ctrl+E` | Silgiyi aç/kapat |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Son çizgiyi geri al / yinele |
 | `Delete` | Seçili not kartını, çıkartmayı ya da resmi sil |

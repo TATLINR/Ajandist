@@ -1,6 +1,7 @@
 #include "backend.h"
 #include "stickersheet.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QColor>
@@ -15,6 +16,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QTextDocument>
@@ -23,6 +25,8 @@
 #include <QImageReader>
 #include <QUrl>
 #include <QUuid>
+#include <cmath>
+#include <memory>
 #include <QtCore/private/qzipreader_p.h>
 #include <QtCore/private/qzipwriter_p.h>
 
@@ -38,11 +42,37 @@ QStringList emptySlots() {
 
 // Plain notes stay plain; only a document with explicit coloured runs is
 // stored as HTML, so ordinary writing remains readable in the JSON file.
+// Temporary photo-avoidance margins are stripped so saved HTML stays pure.
 QString storedText(const QTextDocument *doc) {
     const QString html = doc->toHtml();
     const bool hasColor = html.contains(QStringLiteral("color:#"))
                           || html.contains(QStringLiteral("color:rgb"));
-    return hasColor ? html : doc->toPlainText();
+    if (!hasColor)
+        return doc->toPlainText();
+    std::unique_ptr<QTextDocument> clean(doc->clone());
+    QTextCursor c(clean.get());
+    for (QTextBlock b = clean->begin(); b.isValid(); b = b.next()) {
+        QTextBlockFormat fmt = b.blockFormat();
+        if (fmt.leftMargin() != 0 || fmt.rightMargin() != 0 || fmt.topMargin() != 0) {
+            fmt.setLeftMargin(0);
+            fmt.setRightMargin(0);
+            fmt.setTopMargin(0);
+            c.setPosition(b.position());
+            c.setBlockFormat(fmt);
+        }
+    }
+    return clean->toHtml();
+}
+
+double normalizeAngle(double angle) {
+    if (!std::isfinite(angle))
+        return 0.0;
+    double a = std::fmod(angle, 360.0);
+    if (a < 0.0)
+        a += 360.0;
+    if (qAbs(a) < 0.05 || qAbs(a - 360.0) < 0.05)
+        return 0.0;
+    return std::round(a * 10.0) / 10.0;
 }
 
 void applyStoredText(QTextDocument *doc, const QString &value) {
@@ -56,6 +86,11 @@ void applyStoredText(QTextDocument *doc, const QString &value) {
 static const QStringList &knownLabels() {
     static const QStringList labels{"important", "work", "personal", "health", "family", "idea"};
     return labels;
+}
+
+static const QStringList &knownImageFrames() {
+    static const QStringList frames{"none", "polaroid", "classic", "vintage", "tape", "dark"};
+    return frames;
 }
 
 static bool pageIsUsed(const QJsonObject &page) {
@@ -319,6 +354,237 @@ void Backend::setSelectionColor(QQuickTextDocument *document, int start, int end
     cursor.mergeCharFormat(format);
 }
 
+int Backend::toggleBulletList(QQuickTextDocument *document, int start, int end) {
+    if (!document || !document->textDocument())
+        return -1;
+    QTextDocument *doc = document->textDocument();
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    const int lo = qBound(0, qMin(start, end), maxPos);
+    const int hi = qBound(0, qMax(start, end), maxPos);
+    static const QString kBullet = QStringLiteral("• ");
+
+    QTextBlock first = doc->findBlock(lo);
+    QTextBlock last = doc->findBlock(hi);
+    if (!first.isValid())
+        return -1;
+    if (!last.isValid())
+        last = first;
+
+    bool allBulleted = true;
+    for (QTextBlock b = first; b.isValid(); b = b.next()) {
+        if (!b.text().startsWith(kBullet)) {
+            allBulleted = false;
+            break;
+        }
+        if (b == last)
+            break;
+    }
+
+    QList<int> blockPositions;
+    for (QTextBlock b = first; b.isValid(); b = b.next()) {
+        blockPositions << b.position();
+        if (b == last)
+            break;
+    }
+
+    int newCursor = hi;
+    QTextCursor cursor(doc);
+    cursor.beginEditBlock();
+    if (allBulleted) {
+        // Edit from last to first so earlier positions stay stable.
+        for (int i = blockPositions.size() - 1; i >= 0; --i) {
+            const int pos = blockPositions.at(i);
+            cursor.setPosition(pos);
+            cursor.setPosition(pos + kBullet.size(), QTextCursor::KeepAnchor);
+            cursor.removeSelectedText();
+            if (pos < hi)
+                newCursor = qMax(pos, newCursor - kBullet.size());
+        }
+    } else {
+        int addedBeforeOrAtHi = 0;
+        for (int i = blockPositions.size() - 1; i >= 0; --i) {
+            const int pos = blockPositions.at(i);
+            QTextBlock b = doc->findBlock(pos);
+            if (!b.isValid() || b.text().startsWith(kBullet))
+                continue;
+            cursor.setPosition(pos);
+            cursor.insertText(kBullet);
+            if (pos <= hi)
+                addedBeforeOrAtHi += kBullet.size();
+        }
+        newCursor = hi + addedBeforeOrAtHi;
+    }
+    cursor.endEditBlock();
+    return qBound(0, newCursor, qMax(0, doc->characterCount() - 1));
+}
+
+int Backend::handleBulletReturn(QQuickTextDocument *document, int cursorPos) {
+    if (!document || !document->textDocument())
+        return -1;
+    QTextDocument *doc = document->textDocument();
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    const int pos = qBound(0, cursorPos, maxPos);
+    const QTextBlock block = doc->findBlock(pos);
+    static const QString kBullet = QStringLiteral("• ");
+    if (!block.isValid() || !block.text().startsWith(kBullet))
+        return -1;
+
+    QTextCursor cursor(doc);
+    cursor.beginEditBlock();
+    if (block.text().mid(kBullet.size()).trimmed().isEmpty()) {
+        cursor.setPosition(block.position());
+        cursor.setPosition(block.position() + kBullet.size(), QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+        cursor.endEditBlock();
+        return block.position();
+    }
+    cursor.setPosition(pos);
+    cursor.insertText(QStringLiteral("\n") + kBullet);
+    cursor.endEditBlock();
+    return pos + 1 + kBullet.size();
+}
+
+bool Backend::isBulletLine(QQuickTextDocument *document, int cursorPos) const {
+    if (!document || !document->textDocument())
+        return false;
+    QTextDocument *doc = document->textDocument();
+    const int maxPos = qMax(0, doc->characterCount() - 1);
+    const QTextBlock block = doc->findBlock(qBound(0, cursorPos, maxPos));
+    return block.isValid() && block.text().startsWith(QStringLiteral("• "));
+}
+
+void Backend::reflowTextAroundRects(QQuickTextDocument *document,
+                                    const QVariantList &obstacles,
+                                    double pageWidth, double padLeft,
+                                    double padRight, double padTop) {
+    if (!document || !document->textDocument())
+        return;
+    QTextDocument *doc = document->textDocument();
+    const double colW = pageWidth - padLeft - padRight;
+    if (colW < 60.0)
+        return;
+
+    struct Box { double left, top, right, bottom; };
+    QList<Box> boxes;
+    const double pad = 10.0;
+    for (const QVariant &entry : obstacles) {
+        const QVariantMap m = entry.toMap();
+        const double w = m.value("w").toDouble();
+        const double h = m.value("h").toDouble();
+        if (w <= 1.0 || h <= 1.0)
+            continue;
+        const double x = m.value("x").toDouble();
+        const double y = m.value("y").toDouble();
+        boxes << Box{
+            x - padLeft - pad,
+            y - padTop - pad,
+            x + w - padLeft + pad,
+            y + h - padTop + pad
+        };
+    }
+
+    // Measure on a clone so the live editor only mutates blocks whose margins
+    // actually change (zero cursor jump, zero flicker).
+    std::unique_ptr<QTextDocument> sim(doc->clone());
+    sim->setDefaultFont(doc->defaultFont());
+    sim->setDocumentMargin(doc->documentMargin());
+    sim->setTextWidth(colW);
+
+    QTextCursor sc(sim.get());
+    for (QTextBlock b = sim->begin(); b.isValid(); b = b.next()) {
+        QTextBlockFormat fmt = b.blockFormat();
+        fmt.setLeftMargin(0);
+        fmt.setRightMargin(0);
+        fmt.setTopMargin(0);
+        sc.setPosition(b.position());
+        sc.setBlockFormat(fmt);
+    }
+
+    struct Margins { double left = 0, right = 0, top = 0; };
+    QList<Margins> targets;
+    const double minReadable = qMin(130.0, colW * 0.36);
+
+    if (!boxes.isEmpty()) {
+        QAbstractTextDocumentLayout *layout = sim->documentLayout();
+        for (QTextBlock b = sim->begin(); b.isValid(); b = b.next()) {
+            Margins m;
+            for (int iter = 0; iter < 6; ++iter) {
+                const QRectF r = layout->blockBoundingRect(b);
+                const double bTop = r.top();
+                const double bBot = r.bottom();
+                const double bLeft = m.left;
+                const double bRight = colW - m.right;
+
+                bool hit = false;
+                double hitLeft = colW, hitRight = 0.0, hitBottom = bTop;
+                for (const Box &box : boxes) {
+                    if (box.bottom <= bTop + 1.0 || box.top >= bBot - 1.0)
+                        continue;
+                    if (box.right <= bLeft + 1.0 || box.left >= bRight - 1.0)
+                        continue;
+                    hit = true;
+                    hitLeft = qMin(hitLeft, box.left);
+                    hitRight = qMax(hitRight, box.right);
+                    hitBottom = qMax(hitBottom, box.bottom);
+                }
+                if (!hit)
+                    break;
+
+                const double leftSpace = hitLeft;
+                const double rightSpace = colW - hitRight;
+                Margins next = m;
+                // Prefer wrapping cleanly beside the photo if enough room;
+                // otherwise push the paragraph completely below the photo.
+                if (m.left == 0.0 && m.right == 0.0 && rightSpace >= minReadable && rightSpace >= leftSpace) {
+                    next.left = qBound(0.0, hitRight, colW - minReadable);
+                } else if (m.left == 0.0 && m.right == 0.0 && leftSpace >= minReadable) {
+                    next.right = qBound(0.0, colW - hitLeft, colW - minReadable);
+                } else {
+                    next.left = 0.0;
+                    next.right = 0.0;
+                    next.top += qMax(4.0, hitBottom - bTop + 2.0);
+                }
+
+                if (qAbs(next.left - m.left) < 0.5
+                    && qAbs(next.right - m.right) < 0.5
+                    && qAbs(next.top - m.top) < 0.5)
+                    break;
+                m = next;
+                QTextBlockFormat fmt = b.blockFormat();
+                fmt.setLeftMargin(m.left);
+                fmt.setRightMargin(m.right);
+                fmt.setTopMargin(m.top);
+                sc.setPosition(b.position());
+                sc.setBlockFormat(fmt);
+            }
+            targets << m;
+        }
+    }
+
+    QTextCursor cursor(doc);
+    bool started = false;
+    int idx = 0;
+    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next(), ++idx) {
+        const Margins want = idx < targets.size() ? targets.at(idx) : Margins{};
+        QTextBlockFormat fmt = b.blockFormat();
+        if (qAbs(fmt.leftMargin() - want.left) > 0.5
+            || qAbs(fmt.rightMargin() - want.right) > 0.5
+            || qAbs(fmt.topMargin() - want.top) > 0.5) {
+            if (!started) {
+                cursor.beginEditBlock();
+                started = true;
+            }
+            fmt.setLeftMargin(want.left);
+            fmt.setRightMargin(want.right);
+            fmt.setTopMargin(want.top);
+            cursor.setPosition(b.position());
+            cursor.setBlockFormat(fmt);
+        }
+    }
+    if (started)
+        cursor.endEditBlock();
+}
+
 void Backend::applyPageText(QQuickTextDocument *document) {
     if (!document || !document->textDocument())
         return;
@@ -410,9 +676,20 @@ void Backend::saveStrokes(const QVariantList &strokes) {
         }
         if (points.size() < 4 || points.size() % 2 != 0 || points.size() > 8000)
             continue;
+        const QString tool = stroke.value("tool").toString();
+        const bool isHighlighter = (tool == "highlighter");
+        static const QStringList knownShapes{"triangle", "rect", "circle", "heart", "star", "arrow"};
+        const QString shape = stroke.value("shape").toString();
+        const bool isShape = (tool == "shape" && knownShapes.contains(shape));
         QVariantMap kept;
         kept.insert("color", color.left(32));
-        kept.insert("width", qBound(1.0, width, 24.0));
+        kept.insert("width", qBound(1.0, width, isHighlighter ? 48.0 : 24.0));
+        if (isHighlighter) {
+            kept.insert("tool", QStringLiteral("highlighter"));
+        } else if (isShape) {
+            kept.insert("tool", QStringLiteral("shape"));
+            kept.insert("shape", shape);
+        }
         kept.insert("points", points);
         clean << kept;
         if (clean.size() >= 500)
@@ -830,6 +1107,77 @@ bool Backend::addImage(const QUrl &source, double x, double y, double width) {
     return true;
 }
 
+bool Backend::addImageAuto(const QUrl &source, double pageWidth, double pageHeight,
+                           double textTop, double textBottom, double width) {
+    const QString path = source.isLocalFile() ? source.toLocalFile() : source.toString();
+    QImageReader reader(path);
+    const QSize imgSize = reader.size();
+    const double aspect = (imgSize.width() > 0 && imgSize.height() > 0)
+                              ? double(imgSize.height()) / double(imgSize.width())
+                              : 0.75;
+    const double pw = pageWidth > 40.0 ? pageWidth : 520.0;
+    const double ph = pageHeight > 40.0 ? pageHeight : 640.0;
+    const double wFrac = qBound(0.12, width, 0.7);
+    const double hFrac = qBound(0.08, (wFrac * pw * aspect) / ph, 0.65);
+
+    struct Rect { double l, t, r, b; };
+    auto overlapArea = [](const Rect &a, const Rect &b) {
+        const double ox = qMax(0.0, qMin(a.r, b.r) - qMax(a.l, b.l));
+        const double oy = qMax(0.0, qMin(a.b, b.b) - qMax(a.t, b.t));
+        return ox * oy;
+    };
+
+    QList<Rect> existing;
+    for (const QVariant &entry : m_images) {
+        const QVariantMap img = entry.toMap();
+        const double iw = img.value("w", 0.36).toDouble();
+        const double ih = qBound(0.08, (iw * pw * 0.85) / ph, 0.7);
+        const double ix = img.value("x", 0.5).toDouble();
+        const double iy = img.value("y", 0.5).toDouble();
+        existing << Rect{ix - iw / 2.0 - 0.02, iy - ih / 2.0 - 0.02,
+                         ix + iw / 2.0 + 0.02, iy + ih / 2.0 + 0.02};
+    }
+
+    const bool hasText = textBottom > textTop + 4.0;
+    const Rect textRect{0.02, qBound(0.0, textTop / ph, 1.0),
+                        0.98, qBound(0.0, (textBottom + 14.0) / ph, 1.0)};
+
+    const double minX = qMin(0.5, wFrac / 2.0 + 0.03);
+    const double maxX = qMax(0.5, 1.0 - wFrac / 2.0 - 0.03);
+    const double minY = qMin(0.5, hFrac / 2.0 + 0.03);
+    const double maxY = qMax(0.5, 1.0 - hFrac / 2.0 - 0.03);
+
+    double bestX = (minX + maxX) / 2.0;
+    double bestY = hasText ? qBound(minY, textRect.b + hFrac / 2.0 + 0.02, maxY) : minY;
+    double bestScore = 1e18;
+
+    const int cols = 7;
+    const int rows = 9;
+    for (int r = 0; r < rows; ++r) {
+        const double cy = rows == 1 ? minY : minY + (maxY - minY) * (double(r) / (rows - 1));
+        for (int c = 0; c < cols; ++c) {
+            const double cx = cols == 1 ? minX : minX + (maxX - minX) * (double(c) / (cols - 1));
+            const Rect cand{cx - wFrac / 2.0, cy - hFrac / 2.0, cx + wFrac / 2.0, cy + hFrac / 2.0};
+            double imgOverlap = 0.0;
+            for (const Rect &ex : existing)
+                imgOverlap += overlapArea(cand, ex);
+            const double txtOverlap = hasText ? overlapArea(cand, textRect) : 0.0;
+            // Strongly prefer zero overlap with text and existing pictures;
+            // break ties by sitting neatly below text or in clean upper-right/left spots.
+            const double tieBreak = (hasText ? (cand.t < textRect.b ? 0.02 : (cy - textRect.b) * 0.01)
+                                             : (cy * 0.01 + cx * 0.004));
+            const double score = txtOverlap * 100.0 + imgOverlap * 80.0 + tieBreak;
+            if (score < bestScore) {
+                bestScore = score;
+                bestX = cx;
+                bestY = cy;
+            }
+        }
+    }
+
+    return addImage(source, bestX, bestY, wFrac);
+}
+
 void Backend::moveImage(int index, double x, double y) {
     if (index < 0 || index >= m_images.size())
         return;
@@ -846,6 +1194,33 @@ void Backend::resizeImage(int index, double width) {
         return;
     QVariantMap image = m_images.at(index).toMap();
     image.insert("w", qBound(0.08, width, 1.0));
+    m_images[index] = image;
+    savePage();
+    emit imagesChanged();
+}
+
+void Backend::rotateImage(int index, double angle) {
+    if (index < 0 || index >= m_images.size())
+        return;
+    QVariantMap image = m_images.at(index).toMap();
+    const double norm = normalizeAngle(angle);
+    if (norm == 0.0)
+        image.remove("r");
+    else
+        image.insert("r", norm);
+    m_images[index] = image;
+    savePage();
+    emit imagesChanged();
+}
+
+void Backend::setImageFrame(int index, const QString &frame) {
+    if (index < 0 || index >= m_images.size() || !knownImageFrames().contains(frame))
+        return;
+    QVariantMap image = m_images.at(index).toMap();
+    if (frame == "none")
+        image.remove("frame");
+    else
+        image.insert("frame", frame);
     m_images[index] = image;
     savePage();
     emit imagesChanged();
@@ -1373,6 +1748,12 @@ void Backend::loadPage() {
         kept.insert("x", qBound(0.0, image.value("x").toDouble(), 1.0));
         kept.insert("y", qBound(0.0, image.value("y").toDouble(), 1.0));
         kept.insert("w", qBound(0.08, image.value("w").toDouble(0.4), 1.0));
+        const QString frame = image.value("frame").toString();
+        if (knownImageFrames().contains(frame) && frame != "none")
+            kept.insert("frame", frame);
+        const double rot = normalizeAngle(image.value("r").toDouble(0.0));
+        if (rot != 0.0)
+            kept.insert("r", rot);
         m_images << kept;
     }
     m_notes.clear();

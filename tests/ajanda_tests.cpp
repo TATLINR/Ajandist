@@ -3,6 +3,16 @@
 #include <QTemporaryDir>
 #include <QImage>
 #include <QPainter>
+#include <QQmlApplicationEngine>
+#include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickTextDocument>
+#include <QQuickWindow>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextDocument>
 #include "stickersheet.h"
 #include <QUrl>
 #include <QtTest>
@@ -200,6 +210,321 @@ private slots:
         reopened.setDate(day1);
         QCOMPARE(reopened.strokes().size(), 1);
         QCOMPARE(reopened.strokes().at(0).toMap().value("color").toString(), QString("#FF0000"));
+    }
+
+    void highlighterStrokesPersistAndValidate()
+    {
+        QTemporaryDir dir;
+        const QString day = Backend(dir.path()).coverYear() + "-01-05";
+        {
+            Backend backend(dir.path());
+            backend.setDate(day);
+            QVariantMap pen;
+            pen.insert("color", "#3f6f95");
+            pen.insert("width", 40.0);
+            pen.insert("tool", "unknown");
+            pen.insert("points", QVariantList{0.1, 0.2, 0.4, 0.2});
+
+            QVariantMap highlight;
+            highlight.insert("color", "#f7e052");
+            highlight.insert("width", 32.0);
+            highlight.insert("tool", "highlighter");
+            highlight.insert("points", QVariantList{0.1, 0.5, 0.8, 0.5});
+
+            QVariantMap wideHighlight;
+            wideHighlight.insert("color", "#ff9ec7");
+            wideHighlight.insert("width", 90.0);
+            wideHighlight.insert("tool", "highlighter");
+            wideHighlight.insert("points", QVariantList{0.2, 0.6, 0.7, 0.6});
+
+            backend.saveStrokes({pen, highlight, wideHighlight});
+        }
+        Backend reopened(dir.path());
+        reopened.setDate(day);
+        QCOMPARE(reopened.strokes().size(), 3);
+
+        const QVariantMap savedPen = reopened.strokes().at(0).toMap();
+        QCOMPARE(savedPen.value("width").toDouble(), 24.0);
+        QVERIFY(!savedPen.contains("tool"));
+
+        const QVariantMap savedHighlight = reopened.strokes().at(1).toMap();
+        QCOMPARE(savedHighlight.value("color").toString(), QString("#f7e052"));
+        QCOMPARE(savedHighlight.value("width").toDouble(), 32.0);
+        QCOMPARE(savedHighlight.value("tool").toString(), QString("highlighter"));
+
+        const QVariantMap savedWide = reopened.strokes().at(2).toMap();
+        QCOMPARE(savedWide.value("width").toDouble(), 48.0);
+        QCOMPARE(savedWide.value("tool").toString(), QString("highlighter"));
+    }
+
+    void shapeStrokesPersistAndValidate()
+    {
+        QTemporaryDir dir;
+        const QString day = Backend(dir.path()).coverYear() + "-01-06";
+        const QStringList shapes{"triangle", "rect", "circle", "heart", "star", "arrow"};
+        {
+            Backend backend(dir.path());
+            backend.setDate(day);
+            QVariantList list;
+            for (const QString &shape : shapes) {
+                QVariantMap mark;
+                mark.insert("color", "#000000");
+                mark.insert("width", 4.0);
+                mark.insert("tool", "shape");
+                mark.insert("shape", shape);
+                mark.insert("points", QVariantList{0.1, 0.2, 0.5, 0.6});
+                list << mark;
+            }
+            QVariantMap bogus;
+            bogus.insert("color", "#ffffff");
+            bogus.insert("width", 4.0);
+            bogus.insert("tool", "shape");
+            bogus.insert("shape", "hexagon");
+            bogus.insert("points", QVariantList{0.1, 0.2, 0.5, 0.6});
+            list << bogus;
+            backend.saveStrokes(list);
+        }
+        Backend reopened(dir.path());
+        reopened.setDate(day);
+        QCOMPARE(reopened.strokes().size(), 7);
+        for (int i = 0; i < shapes.size(); ++i) {
+            const QVariantMap mark = reopened.strokes().at(i).toMap();
+            QCOMPARE(mark.value("tool").toString(), QString("shape"));
+            QCOMPARE(mark.value("shape").toString(), shapes.at(i));
+        }
+        const QVariantMap sanitized = reopened.strokes().at(6).toMap();
+        QVERIFY(!sanitized.contains("tool"));
+        QVERIFY(!sanitized.contains("shape"));
+    }
+
+    void imageFramesPersistAndValidate()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        const QString picture = outside.path() + "/framed.png";
+        QImage img(16, 12, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        QVERIFY(img.save(picture));
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            QVERIFY(backend.addImage(QUrl::fromLocalFile(picture), 0.28, 0.28));
+            backend.setImageFrame(0, "polaroid");
+            QCOMPARE(backend.images().at(0).toMap().value("frame").toString(), QString("polaroid"));
+            backend.setImageFrame(0, "invalid-frame");
+            QCOMPARE(backend.images().at(0).toMap().value("frame").toString(), QString("polaroid"));
+            backend.setImageFrame(0, "vintage");
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        reopened.openNotebook();
+        QCOMPARE(reopened.images().size(), 1);
+        QCOMPARE(reopened.images().at(0).toMap().value("frame").toString(), QString("vintage"));
+        reopened.setImageFrame(0, "none");
+        QVERIFY(!reopened.images().at(0).toMap().contains("frame"));
+    }
+
+    void bulletListTogglesAndContinues()
+    {
+        QQmlEngine engine;
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nTextEdit { textFormat: TextEdit.RichText }", QUrl());
+        std::unique_ptr<QObject> obj(comp.create());
+        QVERIFY(obj);
+        auto *doc = obj->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(doc && doc->textDocument());
+
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+
+        // Toggle bullet on an empty document adds "• " and moves cursor to 2.
+        int pos = backend.toggleBulletList(doc, 0, 0);
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("• "));
+        QCOMPARE(pos, 2);
+        QVERIFY(backend.isBulletLine(doc, pos));
+
+        // Pressing Enter on an empty bullet exits bullet mode.
+        pos = backend.handleBulletReturn(doc, pos);
+        QCOMPARE(doc->textDocument()->toPlainText(), QString());
+        QCOMPARE(pos, 0);
+        QVERIFY(!backend.isBulletLine(doc, pos));
+
+        // Toggle bullets on multiple selected lines, then auto-continue on Enter.
+        doc->textDocument()->setPlainText(QStringLiteral("Birinci\nİkinci"));
+        pos = backend.toggleBulletList(doc, 0, doc->textDocument()->toPlainText().size());
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("• Birinci\n• İkinci"));
+
+        pos = backend.handleBulletReturn(doc, pos);
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("• Birinci\n• İkinci\n• "));
+        QVERIFY(backend.isBulletLine(doc, pos));
+
+        // Toggling when all selected lines are bulleted removes bullets cleanly.
+        backend.toggleBulletList(doc, 0, doc->textDocument()->toPlainText().size());
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("Birinci\nİkinci\n"));
+    }
+
+    void photoFrameResizeAndDeleteWorkInUi()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        const QString picture = outside.path() + "/photo.png";
+        QImage img(120, 90, QImage::Format_RGB32);
+        img.fill(Qt::darkGreen);
+        QVERIFY(img.save(picture));
+
+        Backend backend(dir.path());
+        backend.openNotebook();
+        backend.setPageType("lines");
+        QVERIFY(backend.addImage(QUrl::fromLocalFile(picture), 0.4, 0.4, 0.3));
+
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1200, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        // Select the image just like FormatBar does after adding a photo.
+        QMetaObject::invokeMethod(window, "selectObject", Q_ARG(QVariant, "image"), Q_ARG(QVariant, 0));
+        QTest::qWait(50);
+
+        std::function<void(QQuickItem *, const QString &, QList<QQuickItem *> &)> collect;
+        collect = [&collect](QQuickItem *root, const QString &name, QList<QQuickItem *> &out) {
+            if (!root)
+                return;
+            if (root->objectName() == name)
+                out << root;
+            for (QQuickItem *child : root->childItems())
+                collect(child, name, out);
+        };
+        auto findVisible = [window, &collect](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> items;
+            collect(window->contentItem(), name, items);
+            for (QQuickItem *it : items) {
+                bool vis = it->isVisible();
+                for (QQuickItem *p = it->parentItem(); p && vis; p = p->parentItem())
+                    vis = p->isVisible();
+                if (vis && it->width() > 0 && it->height() > 0)
+                    return it;
+            }
+            return nullptr;
+        };
+
+        // 1) Click the Polaroid frame button on the photo toolbar.
+        QQuickItem *polaroidBtn = findVisible("frameButton_polaroid");
+        QVERIFY(polaroidBtn);
+        const QPoint polaroidPt = polaroidBtn->mapToScene(QPointF(polaroidBtn->width() / 2, polaroidBtn->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, polaroidPt);
+        QTRY_COMPARE(backend.images().at(0).toMap().value("frame").toString(), QString("polaroid"));
+
+        // 2) Drag a corner resize handle outward to enlarge the photo.
+        QQuickItem *handle = nullptr;
+        QTRY_VERIFY((handle = findVisible("resizeHandle")) != nullptr);
+        const QPoint hStart = handle->mapToScene(QPointF(handle->width() / 2, handle->height() / 2)).toPoint();
+        QQuickItem *pageImg = findVisible("pageImage");
+        QVERIFY(pageImg);
+        const QPoint center = pageImg->mapToScene(QPointF(pageImg->width() / 2, pageImg->height() / 2)).toPoint();
+        const QPoint dirVec = hStart - center;
+        const QPoint hEnd = hStart + QPoint(dirVec.x() > 0 ? 80 : -80, dirVec.y() > 0 ? 60 : -60);
+        const double beforeW = backend.images().at(0).toMap().value("w").toDouble();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, hStart);
+        QTest::mouseMove(window, hEnd, 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, hEnd);
+        QTRY_VERIFY(backend.images().at(0).toMap().value("w").toDouble() > beforeW + 0.05);
+
+        // 3) Drag the 360° rotate handle sideways to rotate the photo & frame.
+        QQuickItem *rotHandle = nullptr;
+        QTRY_VERIFY((rotHandle = findVisible("rotateHandle")) != nullptr);
+        const QPoint rStart = rotHandle->mapToScene(QPointF(rotHandle->width() / 2, rotHandle->height() / 2)).toPoint();
+        const QPoint rEnd = rStart + QPoint(70, -40);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, rStart);
+        QTest::mouseMove(window, rEnd, 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, rEnd);
+        QTRY_VERIFY(backend.images().at(0).toMap().value("r").toDouble() > 1.0);
+
+        // 4) Click the delete button on the photo toolbar.
+        QQuickItem *delBtn = nullptr;
+        QTRY_VERIFY((delBtn = findVisible("removeObject")) != nullptr);
+        const QPoint delPt = delBtn->mapToScene(QPointF(delBtn->width() / 2, delBtn->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, delPt);
+        QTRY_COMPARE(backend.images().size(), 0);
+    }
+
+    void photoRotationAutoPlacementAndTextReflow()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        const QString picture = outside.path() + "/auto.png";
+        QImage img(200, 150, QImage::Format_RGB32);
+        img.fill(Qt::darkCyan);
+        QVERIFY(img.save(picture));
+
+        // 1) Rotation normalization and persistence.
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            // Text occupies top y=24..200 of a 600x700 page; auto-placed photo should sit below it.
+            QVERIFY(backend.addImageAuto(QUrl::fromLocalFile(picture), 600, 700, 24, 200, 0.36));
+            const QVariantMap first = backend.images().at(0).toMap();
+            QVERIFY(first.value("y").toDouble() > 0.35);
+
+            // Second photo should find a different non-overlapping spot.
+            QVERIFY(backend.addImageAuto(QUrl::fromLocalFile(picture), 600, 700, 24, 200, 0.36));
+            const QVariantMap second = backend.images().at(1).toMap();
+            QVERIFY(qAbs(first.value("x").toDouble() - second.value("x").toDouble()) > 0.1
+                    || qAbs(first.value("y").toDouble() - second.value("y").toDouble()) > 0.1);
+
+            backend.rotateImage(0, -30.0);
+            QCOMPARE(backend.images().at(0).toMap().value("r").toDouble(), 330.0);
+            backend.rotateImage(1, 360.0);
+            QVERIFY(!backend.images().at(1).toMap().contains("r"));
+            backend.flush();
+        }
+        {
+            Backend reopened(dir.path());
+            reopened.openNotebook();
+            QCOMPARE(reopened.images().at(0).toMap().value("r").toDouble(), 330.0);
+        }
+
+        // 2) Text reflow keeps text out from behind left, right, and wide photos.
+        QQmlEngine engine;
+        QQmlComponent comp(&engine);
+        comp.setData("import QtQuick\nTextEdit { width: 500; textFormat: TextEdit.RichText }", QUrl());
+        std::unique_ptr<QObject> obj(comp.create());
+        QVERIFY(obj);
+        auto *doc = obj->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(doc && doc->textDocument());
+        doc->textDocument()->setPlainText("Bu satır fotoğrafın arkasında asla kalmamalıdır.\nİkinci satır.");
+
+        Backend backend(dir.path());
+
+        // Left-side photo -> wraps to the right (leftMargin > 0).
+        QVariantMap leftPhoto{{"x", 24.0}, {"y", 20.0}, {"w", 160.0}, {"h", 120.0}};
+        backend.reflowTextAroundRects(doc, {leftPhoto}, 500, 24, 24, 24);
+        QVERIFY(doc->textDocument()->begin().blockFormat().leftMargin() > 100.0);
+
+        // Right-side photo -> wraps to the left (rightMargin > 0).
+        QVariantMap rightPhoto{{"x", 310.0}, {"y", 20.0}, {"w", 160.0}, {"h", 120.0}};
+        backend.reflowTextAroundRects(doc, {rightPhoto}, 500, 24, 24, 24);
+        QVERIFY(doc->textDocument()->begin().blockFormat().rightMargin() > 100.0);
+
+        // Wide centered photo -> pushes text cleanly below (topMargin > 0).
+        QVariantMap widePhoto{{"x", 60.0}, {"y", 20.0}, {"w", 380.0}, {"h", 120.0}};
+        backend.reflowTextAroundRects(doc, {widePhoto}, 500, 24, 24, 24);
+        QVERIFY(doc->textDocument()->begin().blockFormat().topMargin() > 100.0);
+
+        // Clearing obstacles restores all margins back to 0.
+        backend.reflowTextAroundRects(doc, {}, 500, 24, 24, 24);
+        const QTextBlockFormat cleared = doc->textDocument()->begin().blockFormat();
+        QCOMPARE(cleared.leftMargin(), 0.0);
+        QCOMPARE(cleared.rightMargin(), 0.0);
+        QCOMPARE(cleared.topMargin(), 0.0);
     }
 
     void todosLabelsAndStickersStayOnTheirDay()

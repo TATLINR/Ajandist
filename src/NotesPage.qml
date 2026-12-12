@@ -6,6 +6,41 @@ Item {
     id: notePage
     objectName: "notePage"
 
+    property alias editor: noteEdit
+    property var photoObstacles: []
+
+    function syncPhotoObstacles(list) {
+        photoObstacles = list || []
+        reflowTimer.restart()
+    }
+
+    function textBounds() {
+        const hasText = noteEdit.length > 0
+        return {
+            top: hasText ? notePage.noteY : 0,
+            bottom: hasText ? notePage.noteY + noteEdit.contentHeight : 0,
+            width: notePage.width,
+            height: notePage.height
+        }
+    }
+
+    function applyPhotoReflow() {
+        if (noteEdit.width < 80)
+            return
+        noteEdit.loading = true
+        backend.reflowTextAroundRects(noteEdit.textDocument, notePage.photoObstacles,
+                                      noteEdit.width, noteEdit.leftPadding,
+                                      noteEdit.rightPadding, noteEdit.topPadding)
+        noteEdit.loading = false
+        paperLines.requestPaint()
+    }
+
+    Timer {
+        id: reflowTimer
+        interval: 16
+        onTriggered: notePage.applyPhotoReflow()
+    }
+
     // A fresh note starts where the user clicks. Once there is text the normal
     // TextArea click/selection behaviour takes over again.
     property real noteX: 24
@@ -120,11 +155,34 @@ Item {
             win.clearNoteSelection()
             backend.applyPageText(noteEdit.textDocument)
             loading = false
+            reflowTimer.restart()
         }
-        Component.onCompleted: loadFromBackend()
-        onTextChanged: {
-            if (!loading)
+        function syncBulletState() {
+            if (noteEdit.activeFocus)
+                win.onBulletLine = backend.isBulletLine(noteEdit.textDocument, noteEdit.cursorPosition)
+        }
+        function handleBulletEnter(event) {
+            const pos = backend.handleBulletReturn(noteEdit.textDocument, noteEdit.cursorPosition)
+            if (pos >= 0) {
+                event.accepted = true
+                noteEdit.cursorPosition = pos
                 backend.storePageText(noteEdit.textDocument)
+                syncBulletState()
+            }
+        }
+        Keys.onReturnPressed: function(event) { handleBulletEnter(event) }
+        Keys.onEnterPressed: function(event) { handleBulletEnter(event) }
+        Component.onCompleted: {
+            loadFromBackend()
+            syncBulletState()
+        }
+        onTextChanged: {
+            if (!loading) {
+                backend.storePageText(noteEdit.textDocument)
+                if (notePage.photoObstacles.length > 0)
+                    reflowTimer.restart()
+            }
+            syncBulletState()
         }
         onSelectedTextChanged: {
             if (selectedText.length > 0) {
@@ -139,14 +197,19 @@ Item {
             // selection survives opening the palette.
             if (selectedText.length === 0 && win.colorSelTarget === noteEdit)
                 win.clearNoteSelection()
+            syncBulletState()
         }
         onActiveFocusChanged: {
-            if (activeFocus)
+            if (activeFocus) {
                 win.activeNoteEdit = noteEdit
+                syncBulletState()
+            }
         }
         onContentHeightChanged: paperLines.requestPaint()
         onLineCountChanged: paperLines.requestPaint()
-        onTopPaddingChanged: paperLines.requestPaint()
+        onTopPaddingChanged: { paperLines.requestPaint(); if (notePage.photoObstacles.length > 0) reflowTimer.restart() }
+        onWidthChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
+        onFontChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
     }
 
     MouseArea {

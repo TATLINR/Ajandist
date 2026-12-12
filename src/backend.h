@@ -101,6 +101,13 @@ public:
     Q_INVOKABLE void setTextColor(const QString &color);
     Q_INVOKABLE void setSelectionColor(QQuickTextDocument *document, int start, int end,
                                        const QString &color);
+    Q_INVOKABLE int toggleBulletList(QQuickTextDocument *document, int start, int end);
+    Q_INVOKABLE int handleBulletReturn(QQuickTextDocument *document, int cursorPos);
+    Q_INVOKABLE bool isBulletLine(QQuickTextDocument *document, int cursorPos) const;
+    Q_INVOKABLE void reflowTextAroundRects(QQuickTextDocument *document,
+                                           const QVariantList &obstacles,
+                                           double pageWidth, double padLeft,
+                                           double padRight, double padTop);
     Q_INVOKABLE void applyPageText(QQuickTextDocument *document);
     Q_INVOKABLE void storePageText(QQuickTextDocument *document);
     Q_INVOKABLE void applySlotText(int index, QQuickTextDocument *document);
@@ -134,6 +141,8 @@ public:
     // Pictures are copied into the planner's own folder, so they travel with
     // an export. Position is the centre and width a fraction of the page.
     Q_INVOKABLE bool addImage(const QUrl &source, double x, double y, double width = 0.4);
+    Q_INVOKABLE bool addImageAuto(const QUrl &source, double pageWidth, double pageHeight,
+                                  double textTop, double textBottom, double width = 0.36);
     // Sticker sheets: a picture of many stickers is cut into separate ones
     // and kept in a library shared by every planner. Returns how many.
     Q_INVOKABLE int importStickerSheet(const QUrl &source);
@@ -152,6 +161,8 @@ public:
     Q_INVOKABLE void removeNote(int index);
     Q_INVOKABLE void moveImage(int index, double x, double y);
     Q_INVOKABLE void resizeImage(int index, double width);
+    Q_INVOKABLE void rotateImage(int index, double angle);
+    Q_INVOKABLE void setImageFrame(int index, const QString &frame);
     Q_INVOKABLE void removeImage(int index);
     // Every planner, picture and reminder in one zip, and back again. Import
     // first saves the current data to backups/ so nothing is lost.

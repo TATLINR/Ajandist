@@ -11,6 +11,13 @@ Item {
     property string pageSource: "qrc:/NotesPage.qml"
     property bool drawHere: false
     property alias canvas: drawingCanvas
+    property alias pageItem: pageLoader.item
+    property alias imagesLayer: imageLayer
+
+    function syncPhotoObstacles() {
+        if (pageLoader.item && pageLoader.item.syncPhotoObstacles)
+            pageLoader.item.syncPhotoObstacles(sheet.drawHere ? imageLayer.photoObstacles() : [])
+    }
 
     readonly property bool dayHeader: true
     // The bound edge needs room for the spiral holes.
@@ -161,46 +168,47 @@ Item {
             transform: Translate { id: flipShift; x: 0 }
 
             Loader {
+                id: pageLoader
                 anchors.fill: parent
                 source: sheet.pageSource
+                onLoaded: sheet.syncPhotoObstacles()
+            }
+
+            // A click on empty paper behind page objects clears the selection
+            // and passes straight through to the text editor underneath.
+            MouseArea {
+                anchors.fill: parent
+                z: 2
+                enabled: sheet.visible && sheet.drawHere && win.selectedKind !== ""
+                         && !win.drawMode && win.stickerGlyph === ""
+                propagateComposedEvents: true
+                onPressed: function(mouse) {
+                    win.clearSelection()
+                    mouse.accepted = false
+                }
             }
 
             NoteLayer {
                 anchors.fill: parent
                 z: 2.5
-                visible: sheet.drawHere
-                enabled: sheet.drawHere
+                visible: sheet.visible && sheet.drawHere
+                enabled: sheet.visible && sheet.drawHere
             }
 
             ImageLayer {
+                id: imageLayer
                 anchors.fill: parent
                 z: 3
-                visible: sheet.drawHere
-                enabled: sheet.drawHere
+                visible: sheet.visible && sheet.drawHere
+                enabled: sheet.visible && sheet.drawHere
+                onLayoutChanged: sheet.syncPhotoObstacles()
             }
 
             StickerLayer {
                 anchors.fill: parent
                 z: 4
-                visible: sheet.drawHere
-                enabled: sheet.drawHere
-            }
-
-            // A click anywhere on the page that does not land on a page
-            // object lets go of the selection. The handler only watches
-            // (a passive grab), so the click still reaches what is below.
-            Item {
-                anchors.fill: parent
-                z: 50
-                enabled: sheet.drawHere && win.selectedKind !== ""
-                TapHandler {
-                    gesturePolicy: TapHandler.DragThreshold
-                    onTapped: function(point) {
-                        const chosen = win.selectedItem
-                        if (!chosen || !chosen.hitScene(point.scenePosition))
-                            win.clearSelection()
-                    }
-                }
+                visible: sheet.visible && sheet.drawHere
+                enabled: sheet.visible && sheet.drawHere
             }
 
             // Drawings live on the page they were made on and reload with it.
@@ -213,8 +221,13 @@ Item {
                 enabled: sheet.drawHere
                 drawMode: win.drawMode
                 eraser: win.eraserMode
+                highlighter: win.highlighterMode
+                shapeMode: win.shapeMode
+                shapeKind: win.drawShape
                 penColor: win.penColor
                 penWidth: win.penWidth
+                highlighterColor: win.highlighterColor
+                highlighterWidth: win.highlighterWidth
                 eraserWidth: win.eraserWidth
             }
         }
@@ -235,7 +248,7 @@ Item {
         anchors.topMargin: 80
         anchors.bottomMargin: 80
         z: 7
-        enabled: !win.drawMode && win.stickerGlyph === ""
+        enabled: !win.drawMode && win.stickerGlyph === "" && win.selectedKind === ""
         hoverEnabled: true
         preventStealing: true
         cursorShape: pulling ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -322,9 +335,12 @@ Item {
         }
     }
 
+    onVisibleChanged: if (visible) syncPhotoObstacles()
+
     Connections {
         target: backend
-        function onPageChanged() { drawingCanvas.load() }
+        function onPageChanged() { drawingCanvas.load(); sheet.syncPhotoObstacles() }
+        function onImagesChanged() { sheet.syncPhotoObstacles() }
         function onDateChanged() { if (!win.turning) flip.start() }
     }
 }

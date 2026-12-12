@@ -41,7 +41,7 @@ Item {
             aspect: paper.ratio
             minimumWidth: noteLayer.width * 0.15
             maximumWidth: noteLayer.width * 0.9
-            rotation: ((index * 29) % 7) - 3
+            liveRotation: ((index * 29) % 7) - 3
             editing: editor.activeFocus
             removeTip: qsTr("Remove note")
             onMoved: (x, y) => backend.moveNote(index, x, y)

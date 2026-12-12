@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Controls
 
 // Something placed on a page: a note card, a sticker or a picture. A click
-// selects it; a selected object keeps its frame, corner handles and toolbar
-// until something else is clicked, so the buttons never slip away from the
-// mouse. Drag moves it, any corner resizes it, Delete removes it.
+// selects it; a selected object keeps its frame, corner handles, optional
+// 360° rotation handle and toolbar until empty paper is clicked. Drag moves
+// it, any corner resizes it, Delete removes it.
 Item {
     id: object
 
@@ -17,6 +17,8 @@ Item {
     property real aspect: 1          // height / width
     property real minimumWidth: 30
     property real maximumWidth: pageLayer.width
+    property bool rotatable: false
+    property real liveRotation: 0
     property bool editing: false     // a note being written on lets clicks through
     property Component tools: null   // extra toolbar buttons, before remove
     property string removeTip: qsTr("Remove")
@@ -24,22 +26,30 @@ Item {
 
     signal moved(real x, real y)
     signal resized(real width)
+    signal rotated(real angle)
     signal removeRequested()
     signal tapped(real x, real y, bool wasSelected)
 
     readonly property bool selected: win.selectedKind === kind && win.selectedIndex === objectIndex
-    readonly property bool usable: !win.drawMode && win.stickerGlyph === ""
+    readonly property bool active: pageLayer.visible && pageLayer.enabled
+    readonly property bool usable: active && !win.drawMode && win.stickerGlyph === ""
+
+    // Axis-aligned bounding box accounting for 360° rotation.
+    readonly property real rotRad: rotation * Math.PI / 180
+    readonly property real bboxWidth: Math.abs(width * Math.cos(rotRad)) + Math.abs(height * Math.sin(rotRad))
+    readonly property real bboxHeight: Math.abs(width * Math.sin(rotRad)) + Math.abs(height * Math.cos(rotRad))
+    readonly property real bboxLeft: x + width / 2 - bboxWidth / 2
+    readonly property real bboxTop: y + height / 2 - bboxHeight / 2
 
     // The selection follows kind and index, so it survives the page model
-    // rebuilding its delegates after a move or resize.
-    onSelectedChanged: if (selected) win.selectedItem = object
-    Component.onCompleted: if (selected) win.selectedItem = object
+    // rebuilding its delegates after a move, resize or rotate.
+    onSelectedChanged: if (selected && active) win.selectedItem = object
+    onActiveChanged: if (selected && active) win.selectedItem = object
+    Component.onCompleted: if (selected && active) win.selectedItem = object
 
-    // Whether a click at this scene point belongs to the object: on it, near
-    // its edge (the handles) or on its toolbar.
     function hitScene(point) {
         const a = mapFromItem(null, point.x, point.y)
-        if (a.x >= -16 && a.y >= -16 && a.x <= width + 16 && a.y <= height + 16)
+        if (a.x >= -16 && a.y >= -16 && a.x <= width + 16 && a.y <= height + 44)
             return true
         if (!toolbar.visible)
             return false
@@ -49,8 +59,9 @@ Item {
 
     width: liveWidth
     height: liveWidth * aspect
-    x: xFraction * pageLayer.width - width / 2
-    y: yFraction * pageLayer.height - height / 2
+    rotation: liveRotation
+    x: Math.max(0, Math.min(pageLayer.width - width, xFraction * pageLayer.width - width / 2))
+    y: Math.max(0, Math.min(pageLayer.height - height, yFraction * pageLayer.height - height / 2))
     z: selected ? 5 : 1
 
     Item {
@@ -63,27 +74,48 @@ Item {
         anchors.fill: parent
         enabled: object.usable && !object.editing
         hoverEnabled: true
+        preventStealing: true
         cursorShape: pressed && drag.active ? Qt.ClosedHandCursor
                    : object.selected && object.kind === "note" ? Qt.IBeamCursor : Qt.OpenHandCursor
         drag.target: object
         drag.threshold: 4
+        drag.minimumX: 0
+        drag.maximumX: Math.max(0, object.pageLayer.width - object.width)
+        drag.minimumY: 0
+        drag.maximumY: Math.max(0, object.pageLayer.height - object.height)
         property bool wasSelected: false
-        onPressed: {
-            wasSelected = object.selected
-            win.selectObject(object.kind, object.objectIndex)
-        }
-        onReleased: {
-            if (drag.active)
+        property bool movedDuringDrag: false
+        property real pressObjX: 0
+        property real pressObjY: 0
+        function commitMove() {
+            if (!object.pageLayer.width || !object.pageLayer.height)
+                return
+            const moved = movedDuringDrag
+                || Math.abs(object.x - pressObjX) > 2
+                || Math.abs(object.y - pressObjY) > 2
+            movedDuringDrag = false
+            if (moved)
                 object.moved((object.x + object.width / 2) / object.pageLayer.width,
                              (object.y + object.height / 2) / object.pageLayer.height)
         }
+        drag.onActiveChanged: if (drag.active) movedDuringDrag = true
+        onPressed: {
+            wasSelected = object.selected
+            movedDuringDrag = false
+            pressObjX = object.x
+            pressObjY = object.y
+            win.selectObject(object.kind, object.objectIndex)
+        }
+        onReleased: commitMove()
+        onCanceled: commitMove()
         onClicked: function(mouse) {
-            object.tapped(mouse.x, mouse.y, wasSelected)
+            if (!movedDuringDrag && Math.abs(object.x - pressObjX) <= 2 && Math.abs(object.y - pressObjY) <= 2)
+                object.tapped(mouse.x, mouse.y, wasSelected)
         }
     }
 
-    // Frame, handles and toolbar follow the object but live above every
-    // layer of the page, so a sticker on top never covers the buttons.
+    // Frame, corner handles and 360° rotate handle follow the object's rotation
+    // above every layer of the page.
     Item {
         id: chrome
         parent: object.pageLayer.parent
@@ -122,70 +154,190 @@ Item {
                 border.color: theme.accent
                 border.width: 2
                 MouseArea {
+                    objectName: "resizeHandle"
                     anchors.fill: parent
                     anchors.margins: -7
+                    preventStealing: true
                     cursorShape: handle.sx === handle.sy ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
                     property real startDistance: 1
                     property real startWidth: 0
-                    function distance(mouse) {
+                    property real startCx: 0
+                    property real startCy: 0
+                    function distanceFrom(cx, cy, mouse) {
                         const p = mapToItem(object.pageLayer, mouse.x, mouse.y)
-                        const cx = object.x + object.width / 2, cy = object.y + object.height / 2
                         return Math.max(1, Math.hypot(p.x - cx, p.y - cy))
                     }
                     onPressed: function(mouse) {
-                        startDistance = distance(mouse)
+                        startCx = object.x + object.width / 2
+                        startCy = object.y + object.height / 2
+                        startDistance = distanceFrom(startCx, startCy, mouse)
                         startWidth = object.liveWidth
                     }
                     onPositionChanged: function(mouse) {
                         if (pressed)
                             object.liveWidth = Math.max(object.minimumWidth, Math.min(object.maximumWidth,
-                                                        startWidth * distance(mouse) / startDistance))
+                                                        startWidth * distanceFrom(startCx, startCy, mouse) / startDistance))
                     }
                     onReleased: object.resized(object.liveWidth)
+                    onCanceled: object.resized(object.liveWidth)
                 }
             }
         }
 
-        // Toolbar above the object (below it near the top of the page). It does
-        // not turn with a tilted card.
+        // 360° rotation stem + handle on the opposite side of the toolbar,
+        // staying inside the page even when the photo sits near the bottom.
+        readonly property bool rotateAtTop: (object.y + object.height + 48 > object.pageLayer.height)
+                                            && (object.y >= 48)
         Rectangle {
-            id: toolbar
-            objectName: "objectToolbar"
-            visible: object.selected
-            rotation: -object.rotation
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: object.y > height + 24 ? -height - 16 : object.height + 16
-            width: row.implicitWidth + 8
-            height: 38
-            radius: 10
-            color: "#1d1c22"
-            border.color: Qt.rgba(1, 1, 1, 0.08)
-
-            Row {
-                id: row
+            visible: object.rotatable && object.selected
+            x: object.width / 2 - 1
+            y: chrome.rotateAtTop ? -21 : object.height + 5
+            width: 2
+            height: 16
+            color: theme.accent
+        }
+        Rectangle {
+            id: rotateKnob
+            visible: object.rotatable && object.selected
+            width: 24
+            height: 24
+            radius: 12
+            x: object.width / 2 - width / 2
+            y: chrome.rotateAtTop ? -44 : object.height + 20
+            color: rotateArea.pressed ? theme.accent : "#ffffff"
+            border.color: theme.accent
+            border.width: 2
+            Icon {
                 anchors.centerIn: parent
-                spacing: 2
-                Loader {
-                    anchors.verticalCenter: parent.verticalCenter
-                    sourceComponent: object.tools
-                    active: object.tools !== null
+                name: "rotate"
+                size: 13
+                color: rotateArea.pressed ? theme.accentForeground : "#1d1c22"
+            }
+            MouseArea {
+                id: rotateArea
+                objectName: "rotateHandle"
+                anchors.fill: parent
+                anchors.margins: -6
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                ToolTip.visible: containsMouse && !pressed
+                ToolTip.delay: 300
+                ToolTip.text: qsTr("Drag to rotate 360° (double-click to reset)")
+                property real startAngle: 0
+                property real startRotation: 0
+                property real centerX: 0
+                property real centerY: 0
+                function angleOf(mouse) {
+                    const p = mapToItem(object.pageLayer, mouse.x, mouse.y)
+                    return Math.atan2(p.y - centerY, p.x - centerX) * 180 / Math.PI
                 }
-                Rectangle {
-                    visible: object.tools !== null
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 1
-                    height: 20
-                    color: Qt.rgba(1, 1, 1, 0.14)
+                onPressed: function(mouse) {
+                    centerX = object.x + object.width / 2
+                    centerY = object.y + object.height / 2
+                    startAngle = angleOf(mouse)
+                    startRotation = object.liveRotation
                 }
-                ToolbarButton {
-                    objectName: "removeObject"
-                    iconName: "trash"
-                    tip: object.removeTip
-                    danger: true
-                    onClicked: {
-                        win.clearSelection()
-                        object.removeRequested()
+                onPositionChanged: function(mouse) {
+                    if (!pressed)
+                        return
+                    let deg = (startRotation + (angleOf(mouse) - startAngle)) % 360
+                    if (deg < 0)
+                        deg += 360
+                    // Gentle magnetic snap near right angles so straightening is effortless.
+                    const snaps = [0, 90, 180, 270, 360]
+                    for (let i = 0; i < snaps.length; ++i) {
+                        if (Math.abs(deg - snaps[i]) <= 3) {
+                            deg = snaps[i] % 360
+                            break
+                        }
                     }
+                    object.liveRotation = Math.round(deg * 10) / 10
+                }
+                onReleased: object.rotated(object.liveRotation)
+                onCanceled: object.rotated(object.liveRotation)
+                onDoubleClicked: {
+                    object.liveRotation = 0
+                    object.rotated(0)
+                }
+            }
+            // Live angle badge while rotating.
+            Rectangle {
+                visible: rotateArea.pressed
+                rotation: -object.rotation
+                x: parent.width + 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: degText.implicitWidth + 12
+                height: 22
+                radius: 11
+                color: "#1d1c22"
+                border.color: Qt.rgba(1, 1, 1, 0.14)
+                Text {
+                    id: degText
+                    anchors.centerIn: parent
+                    text: Math.round(object.liveRotation) + "°"
+                    color: "#ffffff"
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                }
+            }
+        }
+    }
+
+    // Floating toolbar lives upright above (or below) the object's rotated
+    // bounding box, always inside the page edges and clear of the rotate handle.
+    Rectangle {
+        id: toolbar
+        objectName: "objectToolbar"
+        parent: object.pageLayer.parent
+        z: 42
+        visible: object.pageLayer.visible && object.usable && object.selected
+        readonly property real centerX: object.pageLayer.x + object.x + object.width / 2
+        readonly property real topEdge: object.pageLayer.y + object.bboxTop
+        readonly property real bottomEdge: object.pageLayer.y + object.bboxTop + object.bboxHeight
+        x: Math.max(object.pageLayer.x + 4,
+                    Math.min(object.pageLayer.x + object.pageLayer.width - width - 4,
+                             centerX - width / 2))
+        y: {
+            const above = topEdge - height - 14
+            const below = bottomEdge + (object.rotatable && !chrome.rotateAtTop ? 50 : 14)
+            const maxY = Math.max(4, object.pageLayer.y + object.pageLayer.height - height - 4)
+            if (!chrome.rotateAtTop && above >= 4)
+                return above
+            if (below <= maxY)
+                return below
+            return Math.max(4, Math.min(maxY, above))
+        }
+        width: row.implicitWidth + 8
+        height: 38
+        radius: 10
+        color: "#1d1c22"
+        border.color: Qt.rgba(1, 1, 1, 0.08)
+
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: 2
+            Loader {
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: object.tools
+                active: object.tools !== null
+            }
+            Rectangle {
+                visible: object.tools !== null
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: 20
+                color: Qt.rgba(1, 1, 1, 0.14)
+            }
+            ToolbarButton {
+                objectName: "removeObject"
+                iconName: "trash"
+                tip: object.removeTip
+                danger: true
+                onClicked: {
+                    win.clearSelection()
+                    object.removeRequested()
                 }
             }
         }

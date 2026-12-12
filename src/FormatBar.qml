@@ -304,6 +304,14 @@ Rectangle {
             }
         }
 
+        Pill {
+            visible: !win.drawMode
+            iconName: "bullet-list"
+            checked: win.onBulletLine
+            tip: qsTr("Bullet list") + "  (Ctrl+L)"
+            onClicked: win.toggleNotesBullet()
+        }
+
         Divider { visible: !win.drawMode }
 
         Pill {
@@ -330,10 +338,7 @@ Rectangle {
                 id: imageDialog
                 title: qsTr("Add a picture")
                 nameFilters: [qsTr("Pictures") + " (*.png *.jpg *.jpeg *.gif *.webp *.bmp)"]
-                onAccepted: {
-                    win.startDrawing(false)
-                    backend.addImage(selectedFile, 0.5, 0.35)
-                }
+                onAccepted: win.addPhotoAuto(selectedFile)
             }
         }
         Pill {
@@ -348,42 +353,233 @@ Rectangle {
         Pill {
             visible: win.drawMode
             iconName: "pen"
-            checked: !win.eraserMode
+            checked: win.drawTool === "pen"
             tip: qsTr("Pen")
-            onClicked: win.eraserMode = false
+            onClicked: win.drawTool = "pen"
+        }
+        Pill {
+            visible: win.drawMode
+            iconName: "highlighter"
+            checked: win.highlighterMode
+            tip: qsTr("Highlighter") + "  (Ctrl+H)"
+            onClicked: win.drawTool = "highlighter"
+        }
+        Pill {
+            id: shapeButton
+            visible: win.drawMode
+            iconName: "shape-" + win.drawShape
+            checked: win.shapeMode || shapePopup.opened
+            tip: qsTr("Shapes")
+            onClicked: shapePopup.opened ? shapePopup.close() : shapePopup.open()
+
+            Popup {
+                id: shapePopup
+                objectName: "shapePopup"
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                y: parent.height + 10
+                x: (parent.width - width) / 2
+                padding: 8
+                background: Rectangle {
+                    radius: ui.radius
+                    color: ui.overlay
+                    border.color: ui.borderStrong
+                }
+                contentItem: Column {
+                    spacing: 8
+                    Text {
+                        text: qsTr("Shapes")
+                        color: ui.textMuted
+                        font.pixelSize: 11
+                    }
+                    Grid {
+                        columns: 3
+                        spacing: 4
+                        Repeater {
+                            model: win.shapeKinds
+                            delegate: AbstractButton {
+                                id: shapeOption
+                                readonly property bool picked: win.shapeMode && win.drawShape === modelData
+                                width: 78
+                                height: 54
+                                hoverEnabled: true
+                                onClicked: {
+                                    win.drawShape = modelData
+                                    win.drawTool = "shape"
+                                    shapePopup.close()
+                                }
+                                background: Rectangle {
+                                    radius: ui.radiusSm
+                                    color: shapeOption.picked ? Qt.alpha(theme.accent, 0.18)
+                                         : shapeOption.hovered ? ui.hover : "transparent"
+                                    border.width: shapeOption.picked ? 1 : 0
+                                    border.color: theme.accent
+                                }
+                                contentItem: Column {
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    Icon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        name: "shape-" + modelData
+                                        size: 20
+                                        color: shapeOption.picked ? theme.accent : ui.text
+                                    }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: win.shapeNames[index]
+                                        color: ui.textBody
+                                        font.pixelSize: 11
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         Pill {
             visible: win.drawMode
             iconName: "eraser"
             checked: win.eraserMode
             tip: qsTr("Eraser") + "  (Ctrl+E)"
-            onClicked: win.eraserMode = true
+            onClicked: win.drawTool = "eraser"
         }
 
         Divider { visible: win.drawMode }
 
         Repeater {
-            model: win.drawMode ? win.inkColors.slice(1) : []
+            model: !win.drawMode || win.compact ? []
+                 : win.highlighterMode ? win.highlighterColors
+                 : win.quickPenColors
             delegate: AbstractButton {
-                objectName: "penColorSwatch"
-                implicitWidth: 26
+                objectName: win.highlighterMode ? "highlighterColorSwatch" : "penColorSwatch"
+                implicitWidth: 24
                 implicitHeight: 34
                 hoverEnabled: true
                 onClicked: {
-                    win.penColor = modelData
-                    win.eraserMode = false
+                    if (win.highlighterMode) {
+                        win.highlighterColor = modelData
+                    } else {
+                        win.penColor = modelData
+                        if (win.eraserMode)
+                            win.drawTool = "pen"
+                    }
                 }
                 contentItem: Item {
                     Rectangle {
                         anchors.centerIn: parent
-                        readonly property bool picked: win.penColor === modelData && !win.eraserMode
-                        width: picked ? 22 : 18
+                        readonly property bool picked: win.highlighterMode
+                            ? win.highlighterColor === modelData
+                            : (win.penColor === modelData && !win.eraserMode)
+                        width: picked ? 20 : 16
                         height: width
                         radius: width / 2
                         color: modelData
-                        border.width: picked ? 2 : 0
-                        border.color: ui.text
+                        border.width: picked ? 2 : 1
+                        border.color: picked ? theme.accent
+                                    : modelData === "#ffffff" ? Qt.rgba(0, 0, 0, 0.35)
+                                    : Qt.rgba(1, 1, 1, 0.28)
                         Behavior on width { NumberAnimation { duration: 100 } }
+                    }
+                }
+            }
+        }
+
+        // Full colour palette popup (all 14 pen colours including black & white,
+        // or all 6 highlighter colours on compact windows).
+        AbstractButton {
+            id: drawPaletteButton
+            visible: win.drawMode && (!win.highlighterMode || win.compact)
+            implicitWidth: 34
+            implicitHeight: 34
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            ToolTip.visible: hovered && !drawColorPopup.opened
+            ToolTip.delay: 500
+            ToolTip.text: qsTr("More colours")
+            onClicked: drawColorPopup.opened ? drawColorPopup.close() : drawColorPopup.open()
+            background: Rectangle {
+                radius: 17
+                readonly property bool extraPicked: !win.highlighterMode && !win.eraserMode
+                    && win.quickPenColors.indexOf(win.penColor) < 0
+                color: drawColorPopup.opened ? ui.pressed
+                     : extraPicked ? Qt.alpha(theme.accent, 0.18)
+                     : drawPaletteButton.hovered ? ui.hover : "transparent"
+            }
+            contentItem: Item {
+                Rectangle {
+                    visible: win.compact || (!win.highlighterMode && !win.eraserMode
+                                             && win.quickPenColors.indexOf(win.penColor) < 0)
+                    anchors.centerIn: parent
+                    width: 18
+                    height: 18
+                    radius: 9
+                    color: win.highlighterMode ? win.highlighterColor : win.penColor
+                    border.width: 1.5
+                    border.color: theme.accent
+                }
+                Icon {
+                    visible: !win.compact && (win.highlighterMode || win.eraserMode
+                                              || win.quickPenColors.indexOf(win.penColor) >= 0)
+                    anchors.centerIn: parent
+                    name: "palette"
+                    size: 18
+                    color: drawColorPopup.opened ? theme.accent : ui.textBody
+                }
+            }
+
+            Popup {
+                id: drawColorPopup
+                objectName: "drawColorPopup"
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                y: parent.height + 10
+                x: (parent.width - width) / 2
+                padding: 10
+                background: Rectangle {
+                    radius: ui.radius
+                    color: ui.overlay
+                    border.color: ui.borderStrong
+                }
+                contentItem: Column {
+                    spacing: 8
+                    Text {
+                        text: win.highlighterMode ? qsTr("Highlighter colours") : qsTr("Pen colours")
+                        color: ui.textMuted
+                        font.pixelSize: 11
+                    }
+                    Grid {
+                        columns: win.highlighterMode ? 6 : 7
+                        spacing: 6
+                        Repeater {
+                            model: win.highlighterMode ? win.highlighterColors : win.penColors
+                            delegate: AbstractButton {
+                                width: 26
+                                height: 26
+                                hoverEnabled: true
+                                onClicked: {
+                                    if (win.highlighterMode) {
+                                        win.highlighterColor = modelData
+                                    } else {
+                                        win.penColor = modelData
+                                        if (win.eraserMode)
+                                            win.drawTool = "pen"
+                                    }
+                                    drawColorPopup.close()
+                                }
+                                background: Rectangle {
+                                    readonly property bool picked: win.highlighterMode
+                                        ? win.highlighterColor === modelData
+                                        : (win.penColor === modelData && !win.eraserMode)
+                                    radius: 13
+                                    color: modelData
+                                    border.width: picked ? 2 : 1
+                                    border.color: picked ? theme.accent
+                                                : modelData === "#ffffff" ? Qt.rgba(0, 0, 0, 0.35)
+                                                : Qt.rgba(1, 1, 1, 0.28)
+                                    scale: parent.hovered ? 1.12 : 1
+                                    Behavior on scale { NumberAnimation { duration: 100 } }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -396,18 +592,24 @@ Rectangle {
             id: sizeSlider
             visible: win.drawMode
             Layout.preferredWidth: win.compact ? 80 : 110
-            from: win.eraserMode ? 6 : 1
-            to: win.eraserMode ? 48 : 24
-            stepSize: win.eraserMode ? 2 : 1
-            value: win.eraserMode ? win.eraserWidth : win.penWidth
+            from: win.eraserMode ? 6 : win.highlighterMode ? 8 : 1
+            to: win.eraserMode ? 48 : win.highlighterMode ? 40 : 24
+            stepSize: win.eraserMode || win.highlighterMode ? 2 : 1
+            value: win.eraserMode ? win.eraserWidth
+                 : win.highlighterMode ? win.highlighterWidth
+                 : win.penWidth
             onMoved: {
                 if (win.eraserMode)
                     win.eraserWidth = value
+                else if (win.highlighterMode)
+                    win.highlighterWidth = value
                 else
                     win.penWidth = value
             }
             ToolTip.visible: hovered || pressed
-            ToolTip.text: (win.eraserMode ? qsTr("Eraser size") : qsTr("Pen size")) + ": " + value
+            ToolTip.text: (win.eraserMode ? qsTr("Eraser size")
+                         : win.highlighterMode ? qsTr("Highlighter size")
+                         : qsTr("Pen size")) + ": " + value
         }
         Item {
             visible: win.drawMode
@@ -415,12 +617,19 @@ Rectangle {
             Layout.preferredHeight: 26
             Rectangle {
                 anchors.centerIn: parent
-                readonly property real size: Math.max(4, Math.min(24, (win.eraserMode ? win.eraserWidth / 2 : win.penWidth)))
+                readonly property real size: Math.max(4, Math.min(24,
+                    win.eraserMode ? win.eraserWidth / 2
+                    : win.highlighterMode ? win.highlighterWidth * 0.55
+                    : win.penWidth))
                 width: size
                 height: size
-                radius: win.eraserMode ? 3 : size / 2
-                color: win.eraserMode ? "transparent" : win.penColor
-                border.color: win.eraserMode ? ui.text : "transparent"
+                radius: win.eraserMode || win.highlighterMode ? 3 : size / 2
+                color: win.eraserMode ? "transparent"
+                     : win.highlighterMode ? Qt.alpha(win.highlighterColor, 0.55)
+                     : win.penColor
+                border.color: win.eraserMode ? ui.text
+                            : win.highlighterMode ? win.highlighterColor
+                            : Qt.rgba(1, 1, 1, 0.35)
                 border.width: 1
             }
         }
