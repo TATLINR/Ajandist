@@ -409,6 +409,42 @@ private slots:
         QCOMPARE(box.value("text").toString(), QString("Köşedeki not"));
     }
 
+    void splitScreenKeepsBalancedPageProportions()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.openNotebook();
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        // Vertical split-screen geometry (half of a 1920x1080 display).
+        window->resize(940, 1020);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(40);
+
+        std::function<QQuickItem *(QQuickItem *, const QString &)> findItem;
+        findItem = [&findItem](QQuickItem *root, const QString &name) -> QQuickItem * {
+            if (!root) return nullptr;
+            if (root->objectName() == name) return root;
+            for (QQuickItem *c : root->childItems())
+                if (auto *hit = findItem(c, name))
+                    return hit;
+            return nullptr;
+        };
+
+        QQuickItem *single = findItem(window->contentItem(), "singleSheet");
+        QVERIFY(single && single->isVisible());
+        const double ratio = single->width() / single->height();
+        QVERIFY2(ratio >= 0.55 && ratio <= 0.86, qPrintable(QString("ratio=%1").arg(ratio)));
+    }
+
     void photoFrameResizeAndDeleteWorkInUi()
     {
         QTemporaryDir dir;

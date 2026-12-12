@@ -370,8 +370,8 @@ ApplicationWindow {
 
     readonly property bool compact: width < 900
     readonly property bool sidebarShown: sidebarOpen && width >= 1000
-    // A wide enough book area opens two pages: schedule left, notes right.
-    readonly property bool spread: bookArea.width >= 1060
+    // A wide and tall enough book area opens two pages: schedule left, notes right.
+    readonly property bool spread: bookArea.width >= 1060 && bookArea.height >= 560
     property QtObject activeCanvas: spread ? rightSheet.canvas
                                                                : singleSheet.canvas
 
@@ -619,19 +619,27 @@ ApplicationWindow {
                         id: formatBar
                         z: 10
                         anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.leftMargin: win.compact ? 6 : 16
+                        anchors.horizontalCenter: book.horizontalCenter
                         visible: !backend.coverMode
                     }
 
                     Item {
                         id: book
-                        anchors.fill: parent
-                        anchors.topMargin: backend.coverMode ? 4 : formatBar.height + 8
+                        readonly property real topPad: backend.coverMode ? 4 : formatBar.height + 8
+                        readonly property real sidePad: win.compact ? 10 : 22
+                        readonly property real bottomPad: win.compact ? 10 : 20
+                        readonly property real availW: Math.max(240, parent.width - sidePad * 2)
+                        readonly property real availH: Math.max(240, parent.height - topPad - bottomPad)
+                        // Keep natural notebook proportions across full screen and split-screen tiles.
+                        width: win.spread
+                               ? Math.min(availW, Math.max(920, availH * 1.56))
+                               : Math.min(availW, Math.max(540, availH * 0.80))
+                        height: win.spread
+                                ? Math.min(availH, Math.max(460, width / 1.15))
+                                : Math.min(availH, Math.max(440, width / 0.58))
+                        x: Math.round((parent.width - width) / 2)
+                        y: Math.round(topPad + (availH - height) / 2)
                         z: pageTurn.busy ? 2 : 0
-                        anchors.leftMargin: win.compact ? 10 : 22
-                        anchors.rightMargin: win.compact ? 10 : 22
-                        anchors.bottomMargin: win.compact ? 10 : 20
                         visible: !backend.coverMode
 
                         readonly property int gap: win.spread ? 12 : 0
