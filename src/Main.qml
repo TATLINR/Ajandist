@@ -186,6 +186,8 @@ ApplicationWindow {
     property int eraserWidth: 16
     // A sticker picked from the palette waits here until the page is clicked.
     property string stickerGlyph: ""
+    // Freeform text placement mode: the next click puts a text box there.
+    property bool placeTextMode: false
     // The selected note, sticker or picture on the page ("" when none).
     property string selectedKind: ""
     property int selectedIndex: -1
@@ -358,10 +360,12 @@ ApplicationWindow {
 
     function startDrawing(on) {
         drawMode = on
-        if (on)
+        if (on) {
             stickerGlyph = ""
-        else if (drawTool === "eraser")
+            placeTextMode = false
+        } else if (drawTool === "eraser") {
             drawTool = "pen"
+        }
     }
 
     readonly property bool compact: width < 900
@@ -421,12 +425,13 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.redo() }
     Shortcut {
         sequence: "Escape"
-        enabled: win.stickerGlyph !== "" || win.drawMode || win.typing || win.selectedKind !== ""
+        enabled: win.stickerGlyph !== "" || win.placeTextMode || win.drawMode || win.typing || win.selectedKind !== ""
         onActivated: {
             if (!win.typing && win.selectedKind !== "") {
                 win.clearSelection()
-            } else if (win.stickerGlyph !== "" || win.drawMode) {
+            } else if (win.stickerGlyph !== "" || win.placeTextMode || win.drawMode) {
                 win.stickerGlyph = ""
+                win.placeTextMode = false
                 win.startDrawing(false)
             } else {
                 win.contentItem.forceActiveFocus()
@@ -786,6 +791,7 @@ ApplicationWindow {
                 if (backend.coverMode) {
                     win.startDrawing(false)
                     win.stickerGlyph = ""
+                    win.placeTextMode = false
                     win.clearNoteSelection()
                 } else {
                     // Opening the planner goes straight to the day; the month
@@ -919,8 +925,18 @@ ApplicationWindow {
         clearSelection()
     }
     onStickerGlyphChanged: {
-        if (stickerGlyph !== "")
+        if (stickerGlyph !== "") {
+            placeTextMode = false
             toast(qsTr("Click on the page to place the sticker. Esc cancels."))
+        }
+    }
+    onPlaceTextModeChanged: {
+        if (placeTextMode) {
+            stickerGlyph = ""
+            startDrawing(false)
+            clearSelection()
+            toast(qsTr("Click anywhere on the page to add text. Esc cancels."))
+        }
     }
 
     Component.onCompleted: {

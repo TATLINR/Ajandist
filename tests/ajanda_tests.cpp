@@ -386,7 +386,27 @@ private slots:
         reopened.openNotebook();
         QVERIFY(reopened.pageText().contains("Caveat"));
         QVERIFY(reopened.pageText().contains("Merhaba"));
-        QVERIFY(reopened.pageText().contains("dünya"));
+        QCOMPARE(reopened.pageText().contains("dünya"), true);
+    }
+
+    void freeformTextBoxPersistsAtPosition()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            QVERIFY(backend.addTextBox(0.75, 0.8));
+            backend.setNoteText(0, "Köşedeki not");
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        reopened.openNotebook();
+        QCOMPARE(reopened.notes().size(), 1);
+        const QVariantMap box = reopened.notes().at(0).toMap();
+        QCOMPARE(box.value("style").toString(), QString("text"));
+        QCOMPARE(box.value("x").toDouble(), 0.75);
+        QCOMPARE(box.value("y").toDouble(), 0.8);
+        QCOMPARE(box.value("text").toString(), QString("Köşedeki not"));
     }
 
     void photoFrameResizeAndDeleteWorkInUi()

@@ -983,7 +983,7 @@ void Backend::resizeSticker(int index, double scale) {
 
 namespace {
 const QStringList &noteStyles() {
-    static const QStringList styles{"lined", "spiral", "kraft", "grid", "picture"};
+    static const QStringList styles{"lined", "spiral", "kraft", "grid", "picture", "text"};
     return styles;
 }
 const QStringList &noteDecos() {
@@ -993,7 +993,7 @@ const QStringList &noteDecos() {
 } // namespace
 
 bool Backend::addNote(const QString &style, const QString &deco, const QString &libraryFile) {
-    if (m_coverMode || m_notes.size() >= 20)
+    if (m_coverMode || m_notes.size() >= 30)
         return false;
     QVariantMap note;
     if (!libraryFile.isEmpty()) {
@@ -1014,6 +1014,22 @@ bool Backend::addNote(const QString &style, const QString &deco, const QString &
     note.insert("x", 0.5 + jitter);
     note.insert("y", 0.4 + jitter);
     note.insert("w", 0.34);
+    note.insert("text", QString());
+    m_notes << note;
+    savePage();
+    emit notesChanged();
+    return true;
+}
+
+bool Backend::addTextBox(double x, double y) {
+    if (m_coverMode || m_notes.size() >= 30)
+        return false;
+    QVariantMap note;
+    note.insert("style", QStringLiteral("text"));
+    note.insert("deco", QStringLiteral("none"));
+    note.insert("x", qBound(0.05, x, 0.95));
+    note.insert("y", qBound(0.05, y, 0.95));
+    note.insert("w", 0.36);
     note.insert("text", QString());
     m_notes << note;
     savePage();

@@ -32,7 +32,7 @@ Item {
 
     readonly property bool selected: win.selectedKind === kind && win.selectedIndex === objectIndex
     readonly property bool active: pageLayer.visible && pageLayer.enabled
-    readonly property bool usable: active && !win.drawMode && win.stickerGlyph === ""
+    readonly property bool usable: active && !win.drawMode && win.stickerGlyph === "" && !win.placeTextMode
 
     // Axis-aligned bounding box accounting for 360° rotation.
     readonly property real rotRad: rotation * Math.PI / 180

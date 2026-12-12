@@ -224,5 +224,7 @@
   "More colours": "Daha fazla renk",
   "Pen colours": "Kalem renkleri",
   "Highlighter colours": "Fosforlu kalem renkleri",
-  "Drag to rotate 360° (double-click to reset)": "360° döndürmek için sürükle (sıfırlamak için çift tıkla)"
+  "Drag to rotate 360° (double-click to reset)": "360° döndürmek için sürükle (sıfırlamak için çift tıkla)",
+  "Add text anywhere": "İstediğin yere yazı ekle",
+  "Click anywhere on the page to add text. Esc cancels.": "Yazı eklemek için sayfanın istediğin yerine tıkla. Esc vazgeçer."
 }

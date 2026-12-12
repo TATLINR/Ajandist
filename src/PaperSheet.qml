@@ -180,7 +180,7 @@ Item {
                 anchors.fill: parent
                 z: 2
                 enabled: sheet.visible && sheet.drawHere && win.selectedKind !== ""
-                         && !win.drawMode && win.stickerGlyph === ""
+                         && !win.drawMode && win.stickerGlyph === "" && !win.placeTextMode
                 propagateComposedEvents: true
                 onPressed: function(mouse) {
                     win.clearSelection()
@@ -248,7 +248,7 @@ Item {
         anchors.topMargin: 80
         anchors.bottomMargin: 80
         z: 7
-        enabled: !win.drawMode && win.stickerGlyph === "" && win.selectedKind === ""
+        enabled: !win.drawMode && win.stickerGlyph === "" && !win.placeTextMode && win.selectedKind === ""
         hoverEnabled: true
         preventStealing: true
         cursorShape: pulling ? Qt.ClosedHandCursor : Qt.OpenHandCursor

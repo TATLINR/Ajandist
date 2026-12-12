@@ -314,6 +314,13 @@ Rectangle {
             tip: qsTr("Bullet list") + "  (Ctrl+L)"
             onClicked: win.toggleNotesBullet()
         }
+        Pill {
+            visible: !win.drawMode
+            iconName: "type"
+            checked: win.placeTextMode
+            tip: qsTr("Add text anywhere")
+            onClicked: win.placeTextMode = !win.placeTextMode
+        }
 
         Divider { visible: !win.drawMode }
 

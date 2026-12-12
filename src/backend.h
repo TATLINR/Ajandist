@@ -156,6 +156,7 @@ public:
     // tape or star on top. A library sticker can be the paper instead.
     Q_INVOKABLE bool addNote(const QString &style, const QString &deco,
                              const QString &libraryFile = QString());
+    Q_INVOKABLE bool addTextBox(double x, double y);
     Q_INVOKABLE void moveNote(int index, double x, double y);
     Q_INVOKABLE void resizeNote(int index, double width);
     Q_INVOKABLE void setNoteText(int index, const QString &text);
