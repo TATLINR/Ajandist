@@ -1084,6 +1084,18 @@ void Backend::setNoteLook(int index, const QString &style, const QString &deco) 
     emit notesChanged();
 }
 
+int Backend::bringNoteToFront(int index) {
+    if (index < 0 || index >= m_notes.size())
+        return -1;
+    const int top = m_notes.size() - 1;
+    if (index == top)
+        return top;
+    m_notes.move(index, top);
+    savePage();
+    emit notesChanged();
+    return top;
+}
+
 void Backend::removeNote(int index) {
     if (index < 0 || index >= m_notes.size())
         return;

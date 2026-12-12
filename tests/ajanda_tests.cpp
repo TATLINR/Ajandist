@@ -609,6 +609,98 @@ private slots:
         QCOMPARE(cleared.topMargin(), 0.0);
     }
 
+    void stickersAndNoteCardsSwitchFrontAndDeleteInUi()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        backend.openNotebook();
+        backend.setPageType("lines");
+        backend.addSticker(QStringLiteral("⭐"), 0.3, 0.3);
+        QVERIFY(backend.placeBuiltinSticker("flowers-01"));
+        QVERIFY(backend.addNote("lined", "none"));
+        backend.setNoteText(0, "Alt kart");
+        QVERIFY(backend.addNote("kraft", "clip"));
+        backend.setNoteText(1, "Üst kart");
+
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1200, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(50);
+
+        std::function<void(QQuickItem *, const QString &, QList<QQuickItem *> &)> collect;
+        collect = [&collect](QQuickItem *root, const QString &name, QList<QQuickItem *> &out) {
+            if (!root) return;
+            if (root->objectName() == name) out << root;
+            for (QQuickItem *child : root->childItems())
+                collect(child, name, out);
+        };
+        auto findVisible = [window, &collect](const QString &name) -> QQuickItem * {
+            QList<QQuickItem *> items;
+            collect(window->contentItem(), name, items);
+            for (QQuickItem *it : items) {
+                bool vis = it->isVisible();
+                for (QQuickItem *p = it->parentItem(); p && vis; p = p->parentItem())
+                    vis = p->isVisible();
+                if (vis && it->width() > 0 && it->height() > 0)
+                    return it;
+            }
+            return nullptr;
+        };
+
+        // 1) Delete emoji sticker via toolbar trash button (#9).
+        QMetaObject::invokeMethod(window, "selectObject", Q_ARG(QVariant, "sticker"), Q_ARG(QVariant, 0));
+        QQuickItem *delSticker = nullptr;
+        QTRY_VERIFY((delSticker = findVisible("removeObject")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          delSticker->mapToScene(QPointF(delSticker->width() / 2, delSticker->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.stickers().size(), 0);
+
+        // 2) Delete built-in vector sticker via toolbar trash button (#9).
+        QMetaObject::invokeMethod(window, "selectObject", Q_ARG(QVariant, "image"), Q_ARG(QVariant, 0));
+        QQuickItem *delSvg = nullptr;
+        QTRY_VERIFY((delSvg = findVisible("removeObject")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          delSvg->mapToScene(QPointF(delSvg->width() / 2, delSvg->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.images().size(), 0);
+
+        // 3) Select lower note card (0), switch its style & deco via toolbar (#10).
+        QMetaObject::invokeMethod(window, "selectObject", Q_ARG(QVariant, "note"), Q_ARG(QVariant, 0));
+        QQuickItem *kraftBtn = nullptr;
+        QTRY_VERIFY((kraftBtn = findVisible("noteStyle_kraft")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          kraftBtn->mapToScene(QPointF(kraftBtn->width() / 2, kraftBtn->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.notes().at(0).toMap().value("style").toString(), QString("kraft"));
+
+        QQuickItem *pinBtn = nullptr;
+        QTRY_VERIFY((pinBtn = findVisible("noteDeco_pin")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          pinBtn->mapToScene(QPointF(pinBtn->width() / 2, pinBtn->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.notes().at(0).toMap().value("deco").toString(), QString("pin"));
+
+        // 4) Bring lower note card (0) to front (#11), then delete it via toolbar (#11).
+        QQuickItem *frontBtn = nullptr;
+        QTRY_VERIFY((frontBtn = findVisible("bringNoteFront")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          frontBtn->mapToScene(QPointF(frontBtn->width() / 2, frontBtn->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.notes().at(1).toMap().value("text").toString(), QString("Alt kart"));
+
+        QQuickItem *delNote = nullptr;
+        QTRY_VERIFY((delNote = findVisible("removeObject")) != nullptr);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          delNote->mapToScene(QPointF(delNote->width() / 2, delNote->height() / 2)).toPoint());
+        QTRY_COMPARE(backend.notes().size(), 1);
+        QCOMPARE(backend.notes().at(0).toMap().value("text").toString(), QString("Üst kart"));
+    }
+
     void todosLabelsAndStickersStayOnTheirDay()
     {
         QTemporaryDir dir;

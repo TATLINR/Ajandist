@@ -161,6 +161,7 @@ public:
     Q_INVOKABLE void resizeNote(int index, double width);
     Q_INVOKABLE void setNoteText(int index, const QString &text);
     Q_INVOKABLE void setNoteLook(int index, const QString &style, const QString &deco);
+    Q_INVOKABLE int bringNoteToFront(int index);
     Q_INVOKABLE void removeNote(int index);
     Q_INVOKABLE void moveImage(int index, double x, double y);
     Q_INVOKABLE void resizeImage(int index, double width);

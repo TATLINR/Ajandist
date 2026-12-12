@@ -208,6 +208,12 @@ ApplicationWindow {
         else if (kind === "image") backend.removeImage(index)
         else if (kind === "sticker") backend.removeSticker(index)
     }
+    function bringNoteFront(index) {
+        const top = backend.bringNoteToFront(index)
+        if (top >= 0)
+            selectObject("note", top)
+        return top
+    }
     Connections {
         target: backend
         function onDateChanged() { win.clearSelection() }

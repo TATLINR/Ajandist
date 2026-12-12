@@ -48,10 +48,21 @@ Item {
             liveRotation: card.isText ? 0 : ((index * 29) % 7) - 3
             editing: editor.activeFocus
             removeTip: qsTr("Remove note")
-            onMoved: (x, y) => backend.moveNote(index, x, y)
+            onMoved: (x, y) => {
+                const idx = index
+                const needsFront = idx < backend.notes.length - 1
+                backend.moveNote(idx, x, y)
+                if (needsFront)
+                    win.bringNoteFront(idx)
+            }
             onResized: width => backend.resizeNote(index, width / noteLayer.width)
             onRemoveRequested: backend.removeNote(index)
             onTapped: (x, y) => {
+                if (index < backend.notes.length - 1) {
+                    noteLayer.pendingFocusIndex = backend.notes.length - 1
+                    win.bringNoteFront(index)
+                    return
+                }
                 editor.forceActiveFocus()
                 editor.cursorPosition = editor.positionAt(x - editor.x, y - editor.y)
             }
@@ -115,6 +126,20 @@ Item {
                                 }
                             }
                         }
+                    }
+                    Rectangle {
+                        visible: backend.notes.length > 1 && card.noteIndex < backend.notes.length - 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 1
+                        height: 20
+                        color: Qt.rgba(1, 1, 1, 0.14)
+                    }
+                    ToolbarButton {
+                        objectName: "bringNoteFront"
+                        visible: backend.notes.length > 1 && card.noteIndex < backend.notes.length - 1
+                        iconName: "chevron-up"
+                        tip: qsTr("Bring to front")
+                        onClicked: win.bringNoteFront(card.noteIndex)
                     }
                 }
             }
