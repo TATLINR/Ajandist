@@ -13,6 +13,7 @@
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
+#include <QTextLayout>
 #include "stickersheet.h"
 #include <QUrl>
 #include <QtTest>
@@ -585,39 +586,118 @@ private slots:
             QCOMPARE(reopened.images().at(0).toMap().value("r").toDouble(), 330.0);
         }
 
-        // 2) Text reflow keeps text out from behind left, right, and wide photos.
+        // 2) Per-line text reflow: a SINGLE continuous paragraph narrows beside
+        // a photo and immediately expands back to full width once below it!
         QQmlEngine engine;
         QQmlComponent comp(&engine);
-        comp.setData("import QtQuick\nTextEdit { width: 500; textFormat: TextEdit.RichText }", QUrl());
+        comp.setData("import QtQuick\nTextEdit { width: 500; wrapMode: TextEdit.Wrap; textFormat: TextEdit.RichText }", QUrl());
         std::unique_ptr<QObject> obj(comp.create());
         QVERIFY(obj);
         auto *doc = obj->property("textDocument").value<QQuickTextDocument *>();
         QVERIFY(doc && doc->textDocument());
-        doc->textDocument()->setPlainText("Bu satır fotoğrafın arkasında asla kalmamalıdır.\nİkinci satır.");
+        doc->textDocument()->setTextWidth(452.0);
+        doc->textDocument()->setPlainText(QString(600, QChar('a')));
 
         Backend backend(dir.path());
 
-        // Left-side photo -> wraps to the right (leftMargin > 0).
-        QVariantMap leftPhoto{{"x", 24.0}, {"y", 20.0}, {"w", 160.0}, {"h", 120.0}};
-        backend.reflowTextAroundRects(doc, {leftPhoto}, 500, 24, 24, 24);
-        QVERIFY(doc->textDocument()->begin().blockFormat().leftMargin() > 100.0);
-
-        // Right-side photo -> wraps to the left (rightMargin > 0).
-        QVariantMap rightPhoto{{"x", 310.0}, {"y", 20.0}, {"w", 160.0}, {"h", 120.0}};
+        // Right-side photo at y=20..120: top lines narrow to left of photo,
+        // lines below y=120 expand all the way across the full width (~452px)!
+        QVariantMap rightPhoto{{"x", 310.0}, {"y", 20.0}, {"w", 160.0}, {"h", 100.0}};
         backend.reflowTextAroundRects(doc, {rightPhoto}, 500, 24, 24, 24);
-        QVERIFY(doc->textDocument()->begin().blockFormat().rightMargin() > 100.0);
+        QTextLayout *tl = doc->textDocument()->begin().layout();
+        QVERIFY(tl && tl->lineCount() >= 8);
+        QVERIFY2(tl->lineAt(0).width() < 300.0, qPrintable(QString("line0 width=%1").arg(tl->lineAt(0).width())));
+        QVERIFY2(tl->lineAt(tl->lineCount() - 1).width() > 420.0,
+                 qPrintable(QString("lastLine width=%1").arg(tl->lineAt(tl->lineCount() - 1).width())));
 
-        // Wide centered photo -> pushes text cleanly below (topMargin > 0).
-        QVariantMap widePhoto{{"x", 60.0}, {"y", 20.0}, {"w", 380.0}, {"h", 120.0}};
+        // Left-side photo -> top line starts to the right of photo (x > 150),
+        // bottom line returns to x == 0 and full width!
+        QVariantMap leftPhoto{{"x", 24.0}, {"y", 20.0}, {"w", 160.0}, {"h", 100.0}};
+        backend.reflowTextAroundRects(doc, {leftPhoto}, 500, 24, 24, 24);
+        tl = doc->textDocument()->begin().layout();
+        QVERIFY(tl && tl->lineCount() >= 8);
+        QVERIFY(tl->lineAt(0).x() > 150.0);
+        QCOMPARE(tl->lineAt(tl->lineCount() - 1).x(), 0.0);
+        QVERIFY(tl->lineAt(tl->lineCount() - 1).width() > 420.0);
+
+        // Wide centered photo -> first line jumps cleanly below the photo (y > 100)!
+        QVariantMap widePhoto{{"x", 60.0}, {"y", 20.0}, {"w", 380.0}, {"h", 100.0}};
         backend.reflowTextAroundRects(doc, {widePhoto}, 500, 24, 24, 24);
-        QVERIFY(doc->textDocument()->begin().blockFormat().topMargin() > 100.0);
+        tl = doc->textDocument()->begin().layout();
+        QVERIFY(tl && tl->lineCount() >= 1);
+        QVERIFY(tl->lineAt(0).y() > 100.0);
 
-        // Clearing obstacles restores all margins back to 0.
+        // Clearing obstacles restores line 0 to x=0, y=0, full width!
         backend.reflowTextAroundRects(doc, {}, 500, 24, 24, 24);
-        const QTextBlockFormat cleared = doc->textDocument()->begin().blockFormat();
-        QCOMPARE(cleared.leftMargin(), 0.0);
-        QCOMPARE(cleared.rightMargin(), 0.0);
-        QCOMPARE(cleared.topMargin(), 0.0);
+        tl = doc->textDocument()->begin().layout();
+        QCOMPARE(tl->lineAt(0).x(), 0.0);
+        QCOMPARE(tl->lineAt(0).y(), 0.0);
+        QVERIFY(tl->lineAt(0).width() > 420.0);
+    }
+
+    void continuousParagraphExpandsBelowPhotoInUi()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir outside;
+        const QString picture = outside.path() + "/top_right.png";
+        QImage img(200, 150, QImage::Format_RGB32);
+        img.fill(Qt::darkMagenta);
+        QVERIFY(img.save(picture));
+
+        Backend backend(dir.path());
+        backend.openNotebook();
+        backend.setPageType("lines");
+        backend.setPageText(QString(900, QChar('a')));
+        // Place a Polaroid photo in the top-right corner, matching the user's layout.
+        QVERIFY(backend.addImage(QUrl::fromLocalFile(picture), 0.78, 0.18, 0.36));
+        backend.setImageFrame(0, "polaroid");
+
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1200, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(80);
+
+        std::function<void(QQuickItem *, const QString &, QList<QQuickItem *> &)> collect;
+        collect = [&collect](QQuickItem *root, const QString &name, QList<QQuickItem *> &out) {
+            if (!root) return;
+            if (root->objectName() == name) out << root;
+            for (QQuickItem *child : root->childItems())
+                collect(child, name, out);
+        };
+        QList<QQuickItem *> edits;
+        collect(window->contentItem(), "noteEdit", edits);
+        QQuickItem *noteEdit = nullptr;
+        for (QQuickItem *it : edits) {
+            bool vis = it->isVisible();
+            for (QQuickItem *p = it->parentItem(); p && vis; p = p->parentItem())
+                vis = p->isVisible();
+            if (vis && it->width() > 200) {
+                noteEdit = it;
+                break;
+            }
+        }
+        QVERIFY(noteEdit);
+        auto *qdoc = noteEdit->property("textDocument").value<QQuickTextDocument *>();
+        QVERIFY(qdoc && qdoc->textDocument());
+
+        // Wait for the obstacle layout to kick in on the visible noteEdit.
+        QTRY_VERIFY(qdoc->textDocument()->begin().layout()
+                    && qdoc->textDocument()->begin().layout()->lineCount() >= 8);
+        QTextLayout *tl = qdoc->textDocument()->begin().layout();
+        const double firstW = tl->lineAt(0).width();
+        const double lastW = tl->lineAt(tl->lineCount() - 1).width();
+        QVERIFY2(lastW > firstW + 100.0,
+                 qPrintable(QString("firstW=%1 lastW=%2 editW=%3")
+                                .arg(firstW).arg(lastW).arg(noteEdit->width())));
     }
 
     void stickersAndNoteCardsSwitchFrontAndDeleteInUi()

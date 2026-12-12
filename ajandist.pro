@@ -6,6 +6,7 @@ TEMPLATE = app
 
 HEADERS += \
     src/backend.h src/stickersheet.h \
+    src/obstacletextlayout.h \
     src/cli.h \
     src/fonts.h \
     src/sound.h \
@@ -15,6 +16,7 @@ HEADERS += \
 SOURCES += \
     src/main.cpp \
     src/backend.cpp src/stickersheet.cpp \
+    src/obstacletextlayout.cpp \
     src/cli.cpp \
     src/fonts.cpp \
     src/sound.cpp \

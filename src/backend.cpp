@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "obstacletextlayout.h"
 #include "stickersheet.h"
 
 #include <QAbstractTextDocumentLayout>
@@ -509,8 +510,7 @@ void Backend::reflowTextAroundRects(QQuickTextDocument *document,
     if (colW < 60.0)
         return;
 
-    struct Box { double left, top, right, bottom; };
-    QList<Box> boxes;
+    QList<QRectF> boxes;
     const double pad = 10.0;
     for (const QVariant &entry : obstacles) {
         const QVariantMap m = entry.toMap();
@@ -520,114 +520,17 @@ void Backend::reflowTextAroundRects(QQuickTextDocument *document,
             continue;
         const double x = m.value("x").toDouble();
         const double y = m.value("y").toDouble();
-        boxes << Box{
-            x - padLeft - pad,
-            y - padTop - pad,
-            x + w - padLeft + pad,
-            y + h - padTop + pad
-        };
+        boxes << QRectF(x - padLeft - pad, y - padTop - pad,
+                        w + 2.0 * pad, h + 2.0 * pad);
     }
 
-    // Measure on a clone so the live editor only mutates blocks whose margins
-    // actually change (zero cursor jump, zero flicker).
-    std::unique_ptr<QTextDocument> sim(doc->clone());
-    sim->setDefaultFont(doc->defaultFont());
-    sim->setDocumentMargin(doc->documentMargin());
-    sim->setTextWidth(colW);
-
-    QTextCursor sc(sim.get());
-    for (QTextBlock b = sim->begin(); b.isValid(); b = b.next()) {
-        QTextBlockFormat fmt = b.blockFormat();
-        fmt.setLeftMargin(0);
-        fmt.setRightMargin(0);
-        fmt.setTopMargin(0);
-        sc.setPosition(b.position());
-        sc.setBlockFormat(fmt);
+    auto *layout = qobject_cast<ObstacleTextLayout *>(doc->documentLayout());
+    if (!layout) {
+        layout = new ObstacleTextLayout(doc);
+        doc->setDocumentLayout(layout);
     }
-
-    struct Margins { double left = 0, right = 0, top = 0; };
-    QList<Margins> targets;
-    const double minReadable = qMin(130.0, colW * 0.36);
-
-    if (!boxes.isEmpty()) {
-        QAbstractTextDocumentLayout *layout = sim->documentLayout();
-        for (QTextBlock b = sim->begin(); b.isValid(); b = b.next()) {
-            Margins m;
-            for (int iter = 0; iter < 6; ++iter) {
-                const QRectF r = layout->blockBoundingRect(b);
-                const double bTop = r.top();
-                const double bBot = r.bottom();
-                const double bLeft = m.left;
-                const double bRight = colW - m.right;
-
-                bool hit = false;
-                double hitLeft = colW, hitRight = 0.0, hitBottom = bTop;
-                for (const Box &box : boxes) {
-                    if (box.bottom <= bTop + 1.0 || box.top >= bBot - 1.0)
-                        continue;
-                    if (box.right <= bLeft + 1.0 || box.left >= bRight - 1.0)
-                        continue;
-                    hit = true;
-                    hitLeft = qMin(hitLeft, box.left);
-                    hitRight = qMax(hitRight, box.right);
-                    hitBottom = qMax(hitBottom, box.bottom);
-                }
-                if (!hit)
-                    break;
-
-                const double leftSpace = hitLeft;
-                const double rightSpace = colW - hitRight;
-                Margins next = m;
-                // Prefer wrapping cleanly beside the photo if enough room;
-                // otherwise push the paragraph completely below the photo.
-                if (m.left == 0.0 && m.right == 0.0 && rightSpace >= minReadable && rightSpace >= leftSpace) {
-                    next.left = qBound(0.0, hitRight, colW - minReadable);
-                } else if (m.left == 0.0 && m.right == 0.0 && leftSpace >= minReadable) {
-                    next.right = qBound(0.0, colW - hitLeft, colW - minReadable);
-                } else {
-                    next.left = 0.0;
-                    next.right = 0.0;
-                    next.top += qMax(4.0, hitBottom - bTop + 2.0);
-                }
-
-                if (qAbs(next.left - m.left) < 0.5
-                    && qAbs(next.right - m.right) < 0.5
-                    && qAbs(next.top - m.top) < 0.5)
-                    break;
-                m = next;
-                QTextBlockFormat fmt = b.blockFormat();
-                fmt.setLeftMargin(m.left);
-                fmt.setRightMargin(m.right);
-                fmt.setTopMargin(m.top);
-                sc.setPosition(b.position());
-                sc.setBlockFormat(fmt);
-            }
-            targets << m;
-        }
-    }
-
-    QTextCursor cursor(doc);
-    bool started = false;
-    int idx = 0;
-    for (QTextBlock b = doc->begin(); b.isValid(); b = b.next(), ++idx) {
-        const Margins want = idx < targets.size() ? targets.at(idx) : Margins{};
-        QTextBlockFormat fmt = b.blockFormat();
-        if (qAbs(fmt.leftMargin() - want.left) > 0.5
-            || qAbs(fmt.rightMargin() - want.right) > 0.5
-            || qAbs(fmt.topMargin() - want.top) > 0.5) {
-            if (!started) {
-                cursor.beginEditBlock();
-                started = true;
-            }
-            fmt.setLeftMargin(want.left);
-            fmt.setRightMargin(want.right);
-            fmt.setTopMargin(want.top);
-            cursor.setPosition(b.position());
-            cursor.setBlockFormat(fmt);
-        }
-    }
-    if (started)
-        cursor.endEditBlock();
+    layout->setFallbackWidth(colW);
+    layout->setObstacles(boxes);
 }
 
 void Backend::applyPageText(QQuickTextDocument *document) {
