@@ -65,9 +65,10 @@ dilini canlı takip eder.
   gibi ayın adı, teması ve bir sözüyle bir ay sayfası açılır. Yeni aya
   geçince kendiliğinden açılması Ayarlar'dan açılabilir (varsayılan kapalı);
   kapaktan `Ajandayı aç` her zaman doğrudan güne gider.
-- **Sayfa tipleri:** Ajanda (08:00–20:00 saat dilimleri), Çizgili, Kareli,
-  Noktalı, Boş; araç çubuğunun solundaki simgelerden seçilir. Bugünün
-  sayfasında şu anki saat satırı vurgulanır.
+- **Sayfa tipleri:** Ajanda (varsayılan 08:00–23:00; başlangıç/bitiş saati,
+  30 dk/1 saat aralığı, özel saat ekleme ve satır içi saat düzenleme destekli),
+  Çizgili, Kareli, Noktalı, Boş; araç çubuğunun solundaki simgelerden seçilir.
+  Bugünün sayfasında şu anki saat satırı vurgulanır.
 - **Yazı stilleri:** Düz, Kitap, El Yazısı, Bitişik, Baskı, Gazete, Daktilo ve
   Tek Aralıklı; her ad menüde kendi yazı tipiyle görünür. Boyut 11–24 arası
   `−` / `+` ile ayarlanır. Yazı tipleri uygulamanın içinde gelir.

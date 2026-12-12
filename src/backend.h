@@ -23,6 +23,10 @@ class Backend : public QObject {
     Q_PROPERTY(QString textColor READ textColor WRITE setTextColor NOTIFY styleChanged)
     Q_PROPERTY(QString pageText READ pageText NOTIFY pageChanged)
     Q_PROPERTY(QVariantList slotTexts READ slotTexts NOTIFY pageChanged)
+    Q_PROPERTY(QStringList slotTimes READ slotTimes NOTIFY pageChanged)
+    Q_PROPERTY(int agendaStartHour READ agendaStartHour NOTIFY agendaConfigChanged)
+    Q_PROPERTY(int agendaEndHour READ agendaEndHour NOTIFY agendaConfigChanged)
+    Q_PROPERTY(int agendaStepMinutes READ agendaStepMinutes NOTIFY agendaConfigChanged)
     Q_PROPERTY(QVariantList strokes READ strokes NOTIFY strokesChanged)
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged)
     Q_PROPERTY(bool soundEnabled READ soundEnabled WRITE setSoundEnabled NOTIFY soundEnabledChanged)
@@ -60,6 +64,10 @@ public:
     QString textColor() const { return m_textColor; }
     QString pageText() const { return m_pageText; }
     QVariantList slotTexts() const;
+    QStringList slotTimes() const { return m_slotTimes; }
+    int agendaStartHour() const { return m_agendaStart; }
+    int agendaEndHour() const { return m_agendaEnd; }
+    int agendaStepMinutes() const { return m_agendaStep; }
     QVariantList strokes() const { return m_strokes; }
     QVariantList reminders() const { return m_reminders; }
     bool soundEnabled() const { return m_soundEnabled; }
@@ -115,6 +123,10 @@ public:
     Q_INVOKABLE void applySlotText(int index, QQuickTextDocument *document);
     Q_INVOKABLE void storeSlotText(int index, QQuickTextDocument *document);
     Q_INVOKABLE void setSlotText(int index, const QString &text);
+    Q_INVOKABLE void setAgendaHours(int startHour, int endHour, int stepMinutes = 60);
+    Q_INVOKABLE bool setSlotTime(int index, const QString &time);
+    Q_INVOKABLE bool addCustomSlot(const QString &time);
+    Q_INVOKABLE void removeSlot(int index);
     Q_INVOKABLE void setPageText(const QString &text);
     Q_INVOKABLE void saveStrokes(const QVariantList &strokes);
     Q_INVOKABLE void clearStrokes();
@@ -185,6 +197,7 @@ public:
 signals:
     void dateChanged();
     void pageChanged();
+    void agendaConfigChanged();
     void styleChanged();
     void strokesChanged();
     void remindersChanged();
@@ -242,6 +255,10 @@ private:
     QString m_textColor; // empty follows the page's ink colour
     QString m_pageText;
     QStringList m_slots;
+    QStringList m_slotTimes;
+    int m_agendaStart = 8;
+    int m_agendaEnd = 23;
+    int m_agendaStep = 60;
     QVariantList m_strokes;
     bool m_soundEnabled = true;
     bool m_coverMode = true;

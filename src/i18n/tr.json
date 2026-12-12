@@ -227,5 +227,17 @@
   "Drag to rotate 360° (double-click to reset)": "360° döndürmek için sürükle (sıfırlamak için çift tıkla)",
   "Add text anywhere": "İstediğin yere yazı ekle",
   "Click anywhere on the page to add text. Esc cancels.": "Yazı eklemek için sayfanın istediğin yerine tıkla. Esc vazgeçer.",
-  "Bring to front": "Üste getir"
+  "Bring to front": "Üste getir",
+  "Edit agenda hours": "Ajanda saatlerini düzenle",
+  "Agenda hours": "Ajanda saatleri",
+  "Start hour": "Başlangıç saati",
+  "End hour": "Bitiş saati",
+  "Interval": "Aralık",
+  "1 hour": "1 saat",
+  "30 min": "30 dk",
+  "min": "dk",
+  "Add time (HH:MM)": "Saat ekle (SS:DD)",
+  "Add time": "Saat ekle",
+  "Click any time to edit": "Düzenlemek için saate tıkla",
+  "Remove time slot": "Saat satırını kaldır"
 }

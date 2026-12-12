@@ -32,11 +32,35 @@
 #include <QtCore/private/qzipwriter_p.h>
 
 namespace {
-constexpr int kSlotCount = 13; // 08:00 through 20:00
+QString normalizeSlotTime(const QString &raw) {
+    static const QRegularExpression re("^\\s*([0-9]{1,2})\\s*[:.]\\s*([0-9]{2})\\s*$");
+    const QRegularExpressionMatch m = re.match(raw);
+    if (!m.hasMatch())
+        return QString();
+    const int hh = m.captured(1).toInt();
+    const int mm = m.captured(2).toInt();
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59)
+        return QString();
+    return QString("%1:%2").arg(hh, 2, 10, QChar('0')).arg(mm, 2, 10, QChar('0'));
+}
 
-QStringList emptySlots() {
+QStringList buildSlotTimes(int startHour, int endHour, int stepMinutes) {
+    const int start = qBound(0, startHour, 22);
+    const int end = qBound(start + 1, endHour, 23);
+    const int step = (stepMinutes == 30) ? 30 : 60;
+    QStringList times;
+    for (int mins = start * 60; mins <= end * 60; mins += step) {
+        times << QString("%1:%2")
+                     .arg(mins / 60, 2, 10, QChar('0'))
+                     .arg(mins % 60, 2, 10, QChar('0'));
+    }
+    return times;
+}
+
+QStringList emptySlotsFor(int count) {
     QStringList result;
-    for (int i = 0; i < kSlotCount; ++i)
+    result.reserve(count);
+    for (int i = 0; i < count; ++i)
         result << QString();
     return result;
 }
@@ -135,7 +159,8 @@ Backend::Backend(const QString &dataDirectory, QObject *parent)
       m_rootDirectory(dataDirectory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
                                               : dataDirectory),
       m_date(QDate::currentDate()),
-      m_slots(emptySlots()),
+      m_slots(emptySlotsFor(16)),
+      m_slotTimes(buildSlotTimes(8, 23, 60)),
       m_sound(dataDirectory.isEmpty() ? QString() : dataDirectory) {
     QDir().mkpath(m_rootDirectory);
     loadNotebooks();
@@ -581,6 +606,79 @@ void Backend::setSlotText(int index, const QString &text) {
     m_saveTimer.start();
 }
 
+void Backend::setAgendaHours(int startHour, int endHour, int stepMinutes) {
+    const int start = qBound(0, startHour, 22);
+    const int end = qBound(start + 1, endHour, 23);
+    const int step = (stepMinutes == 30) ? 30 : 60;
+
+    // Preserve any text already written on the open page by its HH:MM label.
+    QMap<QString, QString> existing;
+    for (int i = 0; i < qMin(m_slots.size(), m_slotTimes.size()); ++i)
+        if (!m_slots.at(i).trimmed().isEmpty())
+            existing.insert(m_slotTimes.at(i), m_slots.at(i));
+
+    m_agendaStart = start;
+    m_agendaEnd = end;
+    m_agendaStep = step;
+    m_cover.insert("agendaStart", m_agendaStart);
+    m_cover.insert("agendaEnd", m_agendaEnd);
+    m_cover.insert("agendaStep", m_agendaStep);
+    persistCover();
+
+    QStringList nextTimes = buildSlotTimes(m_agendaStart, m_agendaEnd, m_agendaStep);
+    for (auto it = existing.constBegin(); it != existing.constEnd(); ++it)
+        if (!nextTimes.contains(it.key()))
+            nextTimes << it.key();
+    nextTimes.sort();
+
+    QStringList nextSlots;
+    nextSlots.reserve(nextTimes.size());
+    for (const QString &t : nextTimes)
+        nextSlots << existing.value(t);
+
+    m_slotTimes = nextTimes;
+    m_slots = nextSlots;
+    savePage();
+    emit agendaConfigChanged();
+    emit pageChanged();
+}
+
+bool Backend::setSlotTime(int index, const QString &time) {
+    if (index < 0 || index >= m_slotTimes.size())
+        return false;
+    const QString norm = normalizeSlotTime(time);
+    if (norm.isEmpty() || m_slotTimes.at(index) == norm)
+        return !norm.isEmpty();
+    m_slotTimes[index] = norm;
+    savePage();
+    emit pageChanged();
+    return true;
+}
+
+bool Backend::addCustomSlot(const QString &time) {
+    const QString norm = normalizeSlotTime(time);
+    if (norm.isEmpty() || m_slotTimes.contains(norm) || m_slotTimes.size() >= 48)
+        return false;
+    int pos = 0;
+    while (pos < m_slotTimes.size() && m_slotTimes.at(pos) < norm)
+        ++pos;
+    m_slotTimes.insert(pos, norm);
+    m_slots.insert(pos, QString());
+    savePage();
+    emit pageChanged();
+    return true;
+}
+
+void Backend::removeSlot(int index) {
+    if (index < 0 || index >= m_slots.size() || m_slots.size() <= 1)
+        return;
+    m_slots.removeAt(index);
+    if (index < m_slotTimes.size())
+        m_slotTimes.removeAt(index);
+    savePage();
+    emit pageChanged();
+}
+
 void Backend::setPageText(const QString &text) {
     if (m_pageText == text)
         return;
@@ -814,9 +912,13 @@ QVariantList Backend::search(const QString &query) {
         const QJsonObject page = m_pages.value(day).toObject();
         consider(day, "note", QString(), page.value("text").toString());
         const QJsonArray slotArray = page.value("slots").toArray();
-        for (int i = 0; i < slotArray.size(); ++i)
-            consider(day, "hour", QString("%1:00").arg(8 + i, 2, 10, QChar('0')),
-                     slotArray.at(i).toString());
+        const QJsonArray timeArray = page.value("slotTimes").toArray();
+        for (int i = 0; i < slotArray.size(); ++i) {
+            const QString label = i < timeArray.size() && !timeArray.at(i).toString().isEmpty()
+                                      ? timeArray.at(i).toString()
+                                      : QString("%1:00").arg(8 + i, 2, 10, QChar('0'));
+            consider(day, "hour", label, slotArray.at(i).toString());
+        }
         for (const QJsonValue &todo : page.value("todos").toArray())
             consider(day, "task", QString(), todo.toObject().value("text").toString());
     }
@@ -1647,6 +1749,7 @@ void Backend::savePage() {
     for (const QString &slot : m_slots)
         slotArray << slot;
     page.insert("slots", slotArray);
+    page.insert("slotTimes", QJsonArray::fromStringList(m_slotTimes));
     page.insert("strokes", QJsonArray::fromVariantList(m_strokes));
     page.insert("todos", QJsonArray::fromVariantList(m_todos));
     page.insert("labels", QJsonArray::fromStringList(m_labels));
@@ -1676,6 +1779,9 @@ void Backend::load() {
         "^(202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})$");
     if (!yearPattern.match(m_cover.value("year").toString()).hasMatch())
         m_cover.insert("year", QString::number(QDate::currentDate().year()));
+    m_agendaStart = qBound(0, m_cover.value("agendaStart").toInt(8), 22);
+    m_agendaEnd = qBound(m_agendaStart + 1, m_cover.value("agendaEnd").toInt(23), 23);
+    m_agendaStep = (m_cover.value("agendaStep").toInt(60) == 30) ? 30 : 60;
     QFile reminders(m_dataDirectory + "/reminders.json");
     if (reminders.open(QIODevice::ReadOnly))
         m_reminders = QJsonDocument::fromJson(reminders.readAll()).array().toVariantList();
@@ -1692,10 +1798,43 @@ void Backend::loadPage() {
     m_textColor = QColor::isValidColorName(ink) ? ink : QString();
     m_pageText = page.value("text").toString();
 
-    m_slots = emptySlots();
     const QJsonArray savedSlots = page.value("slots").toArray();
-    for (int i = 0; i < qMin(savedSlots.size(), kSlotCount); ++i)
-        m_slots[i] = savedSlots.at(i).toString();
+    const QJsonArray savedTimes = page.value("slotTimes").toArray();
+    if (!savedTimes.isEmpty()) {
+        m_slotTimes.clear();
+        m_slots.clear();
+        for (int i = 0; i < savedTimes.size() && m_slotTimes.size() < 48; ++i) {
+            const QString norm = normalizeSlotTime(savedTimes.at(i).toString());
+            if (norm.isEmpty())
+                continue;
+            m_slotTimes << norm;
+            m_slots << (i < savedSlots.size() ? savedSlots.at(i).toString() : QString());
+        }
+    } else {
+        m_slotTimes = buildSlotTimes(m_agendaStart, m_agendaEnd, m_agendaStep);
+        m_slots = emptySlotsFor(m_slotTimes.size());
+        // Legacy pages stored 08:00..20:00 without explicit slotTimes; map by hour.
+        for (int i = 0; i < savedSlots.size(); ++i) {
+            const QString text = savedSlots.at(i).toString();
+            if (text.isEmpty())
+                continue;
+            const QString legacyTime = QString("%1:00").arg(8 + i, 2, 10, QChar('0'));
+            const int idx = m_slotTimes.indexOf(legacyTime);
+            if (idx >= 0) {
+                m_slots[idx] = text;
+            } else {
+                int pos = 0;
+                while (pos < m_slotTimes.size() && m_slotTimes.at(pos) < legacyTime)
+                    ++pos;
+                m_slotTimes.insert(pos, legacyTime);
+                m_slots.insert(pos, text);
+            }
+        }
+    }
+    if (m_slotTimes.isEmpty()) {
+        m_slotTimes = buildSlotTimes(m_agendaStart, m_agendaEnd, m_agendaStep);
+        m_slots = emptySlotsFor(m_slotTimes.size());
+    }
 
     m_strokes = page.value("strokes").toArray().toVariantList();
     m_todos.clear();

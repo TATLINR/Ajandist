@@ -41,6 +41,49 @@ private slots:
         QVERIFY(QFile::exists(dir.path() + "/pages.json"));
     }
 
+    void agendaHoursConfigureEditAndPersist()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            backend.openNotebook();
+            QCOMPARE(backend.agendaStartHour(), 8);
+            QCOMPARE(backend.agendaEndHour(), 23);
+            QCOMPARE(backend.slotTimes().first(), QString("08:00"));
+            QCOMPARE(backend.slotTimes().last(), QString("23:00"));
+
+            // Write a plan at 10:00 (index 2), then expand schedule to 06:00-22:00 every 30 min.
+            backend.setSlotText(2, "Diş randevusu");
+            backend.setAgendaHours(6, 22, 30);
+            QCOMPARE(backend.agendaStartHour(), 6);
+            QCOMPARE(backend.agendaEndHour(), 22);
+            QCOMPARE(backend.agendaStepMinutes(), 30);
+            const int tenIdx = backend.slotTimes().indexOf("10:00");
+            QVERIFY(tenIdx >= 0);
+            QCOMPARE(backend.slotTexts().at(tenIdx).toString(), QString("Diş randevusu"));
+
+            // Edit a slot time inline, add a custom time, and remove a slot.
+            QVERIFY(backend.setSlotTime(0, "6:15"));
+            QCOMPARE(backend.slotTimes().at(0), QString("06:15"));
+            QVERIFY(!backend.setSlotTime(0, "99:99"));
+            QVERIFY(backend.addCustomSlot("22:45"));
+            QCOMPARE(backend.slotTimes().last(), QString("22:45"));
+            const int beforeCount = backend.slotTimes().size();
+            backend.removeSlot(beforeCount - 1);
+            QCOMPARE(backend.slotTimes().size(), beforeCount - 1);
+            backend.flush();
+        }
+        Backend reopened(dir.path());
+        reopened.openNotebook();
+        QCOMPARE(reopened.agendaStartHour(), 6);
+        QCOMPARE(reopened.agendaEndHour(), 22);
+        QCOMPARE(reopened.agendaStepMinutes(), 30);
+        QCOMPARE(reopened.slotTimes().at(0), QString("06:15"));
+        const int tenIdx = reopened.slotTimes().indexOf("10:00");
+        QVERIFY(tenIdx >= 0);
+        QCOMPARE(reopened.slotTexts().at(tenIdx).toString(), QString("Diş randevusu"));
+    }
+
     void newPageUsesBookStyle()
     {
         QTemporaryDir dir;
