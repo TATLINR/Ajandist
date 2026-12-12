@@ -358,9 +358,16 @@ private slots:
         QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("• Birinci\n• İkinci\n• "));
         QVERIFY(backend.isBulletLine(doc, pos));
 
+        // Pressing Enter at the very start of a bullet line inserts a blank
+        // line above it so the user can push text down from the top.
+        int pushed = backend.handleBulletReturn(doc, 0);
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("\n• Birinci\n• İkinci\n• "));
+        QCOMPARE(pushed, 1);
+
         // Toggling when all selected lines are bulleted removes bullets cleanly.
+        doc->textDocument()->setPlainText(QStringLiteral("• Birinci\n• İkinci"));
         backend.toggleBulletList(doc, 0, doc->textDocument()->toPlainText().size());
-        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("Birinci\nİkinci\n"));
+        QCOMPARE(doc->textDocument()->toPlainText(), QStringLiteral("Birinci\nİkinci"));
     }
 
     void selectionStylePersistsOnlyOnSelectedText()
@@ -397,6 +404,8 @@ private slots:
             backend.openNotebook();
             QVERIFY(backend.addTextBox(0.75, 0.8));
             backend.setNoteText(0, "Köşedeki not");
+            backend.resizeNote(0, 0.10);
+            backend.rotateNote(0, -45.0);
             backend.flush();
         }
         Backend reopened(dir.path());
@@ -406,6 +415,8 @@ private slots:
         QCOMPARE(box.value("style").toString(), QString("text"));
         QCOMPARE(box.value("x").toDouble(), 0.75);
         QCOMPARE(box.value("y").toDouble(), 0.8);
+        QCOMPARE(box.value("w").toDouble(), 0.10);
+        QCOMPARE(box.value("r").toDouble(), 315.0);
         QCOMPARE(box.value("text").toString(), QString("Köşedeki not"));
     }
 

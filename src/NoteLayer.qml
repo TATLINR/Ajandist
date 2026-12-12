@@ -43,9 +43,11 @@ Item {
             aspect: card.isText
                     ? Math.max(40, editor.contentHeight + 16) / Math.max(1, card.liveWidth)
                     : paper.ratio
-            minimumWidth: noteLayer.width * 0.15
-            maximumWidth: noteLayer.width * 0.9
-            liveRotation: card.isText ? 0 : ((index * 29) % 7) - 3
+            minimumWidth: card.isText ? noteLayer.width * 0.08 : noteLayer.width * 0.15
+            maximumWidth: card.isText ? noteLayer.width * 0.95 : noteLayer.width * 0.90
+            rotatable: true
+            liveRotation: modelData.r !== undefined ? modelData.r
+                        : (card.isText ? 0 : ((index * 29) % 7) - 3)
             editing: editor.activeFocus
             removeTip: qsTr("Remove note")
             onMoved: (x, y) => {
@@ -56,6 +58,7 @@ Item {
                     win.bringNoteFront(idx)
             }
             onResized: width => backend.resizeNote(index, width / noteLayer.width)
+            onRotated: angle => backend.rotateNote(index, angle)
             onRemoveRequested: backend.removeNote(index)
             onTapped: (x, y) => {
                 if (index < backend.notes.length - 1) {
@@ -171,9 +174,11 @@ Item {
                 selectionColor: Qt.alpha(theme.accent, 0.35)
                 selectedTextColor: card.isText ? win.textColor : "#2f2a23"
                 font.family: card.isText ? win.textFont : "Caveat"
-                // TextEdit has no fixed line height: size the font so its
-                // own line spacing lands on the ruled lines.
-                font.pixelSize: card.isText ? win.textSize : paper.lineGap / handMetrics.ratio
+                // Text boxes scale their font proportionally when resized from any
+                // corner; note cards size Caveat to land on the ruled lines.
+                font.pixelSize: card.isText
+                    ? Math.max(10, Math.min(72, Math.round(card.width * 0.095)))
+                    : paper.lineGap / handMetrics.ratio
                 enabled: !win.drawMode && !win.placeTextMode
                 activeFocusOnPress: false
                 Keys.onEscapePressed: focus = false

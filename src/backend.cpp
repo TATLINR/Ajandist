@@ -468,6 +468,14 @@ int Backend::handleBulletReturn(QQuickTextDocument *document, int cursorPos) {
 
     QTextCursor cursor(doc);
     cursor.beginEditBlock();
+    if (pos <= block.position()) {
+        // Pressing Enter at the very start of a bullet line inserts a blank
+        // line above it so the user can push text down from the top.
+        cursor.setPosition(block.position());
+        cursor.insertText(QStringLiteral("\n"));
+        cursor.endEditBlock();
+        return block.position() + 1;
+    }
     if (block.text().mid(kBullet.size()).trimmed().isEmpty()) {
         cursor.setPosition(block.position());
         cursor.setPosition(block.position() + kBullet.size(), QTextCursor::KeepAnchor);
@@ -1052,7 +1060,23 @@ void Backend::resizeNote(int index, double width) {
     if (index < 0 || index >= m_notes.size())
         return;
     QVariantMap note = m_notes.at(index).toMap();
-    note.insert("w", qBound(0.15, width, 0.9));
+    const double minW = note.value("style").toString() == "text" ? 0.08 : 0.15;
+    const double maxW = note.value("style").toString() == "text" ? 0.95 : 0.90;
+    note.insert("w", qBound(minW, width, maxW));
+    m_notes[index] = note;
+    savePage();
+    emit notesChanged();
+}
+
+void Backend::rotateNote(int index, double angle) {
+    if (index < 0 || index >= m_notes.size())
+        return;
+    QVariantMap note = m_notes.at(index).toMap();
+    const double norm = normalizeAngle(angle);
+    if (norm == 0.0)
+        note.remove("r");
+    else
+        note.insert("r", norm);
     m_notes[index] = note;
     savePage();
     emit notesChanged();
@@ -1837,7 +1861,14 @@ void Backend::loadPage() {
         kept.insert("deco", noteDecos().contains(deco) ? deco : "none");
         kept.insert("x", qBound(0.0, note.value("x").toDouble(0.5), 1.0));
         kept.insert("y", qBound(0.0, note.value("y").toDouble(0.4), 1.0));
-        kept.insert("w", qBound(0.15, note.value("w").toDouble(0.34), 0.9));
+        const double minW = style == "text" ? 0.08 : 0.15;
+        const double maxW = style == "text" ? 0.95 : 0.90;
+        kept.insert("w", qBound(minW, note.value("w").toDouble(0.34), maxW));
+        if (note.contains("r")) {
+            const double rot = normalizeAngle(note.value("r").toDouble(0.0));
+            if (rot != 0.0)
+                kept.insert("r", rot);
+        }
         kept.insert("text", note.value("text").toString().left(2000));
         m_notes << kept;
     }

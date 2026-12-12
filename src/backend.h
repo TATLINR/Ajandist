@@ -159,6 +159,7 @@ public:
     Q_INVOKABLE bool addTextBox(double x, double y);
     Q_INVOKABLE void moveNote(int index, double x, double y);
     Q_INVOKABLE void resizeNote(int index, double width);
+    Q_INVOKABLE void rotateNote(int index, double angle);
     Q_INVOKABLE void setNoteText(int index, const QString &text);
     Q_INVOKABLE void setNoteLook(int index, const QString &style, const QString &deco);
     Q_INVOKABLE int bringNoteToFront(int index);

@@ -69,10 +69,11 @@ Item {
     function resetAnchor() {
         noteX = 24
         noteY = 24
+        noteFlick.contentY = 0
     }
 
-    // The page type decides what the ruled background looks like; the text
-    // itself is one field so the chosen writing style applies to all of it.
+    // The page type decides what the ruled background looks like; lines scroll
+    // smoothly with the note area as the page grows downward.
     Canvas {
         id: paperLines
         anchors.fill: parent
@@ -82,9 +83,10 @@ Item {
             ctx.strokeStyle = win.rule
             ctx.fillStyle = win.rule
             ctx.lineWidth = 1
+            const scrollY = noteFlick.contentY
             if (backend.pageType === "lines") {
                 const step = notePage.lineStep
-                let y = notePage.firstBaseline
+                let y = notePage.firstBaseline - (scrollY % step)
                 while (y - step >= 24)
                     y -= step
                 for (; y < height; y += step) {
@@ -94,16 +96,18 @@ Item {
                     ctx.stroke()
                 }
             } else if (backend.pageType === "dots") {
-                for (let y = 40; y < height; y += 32)
+                const off = scrollY % 32
+                for (let y = 40 - off; y < height; y += 32) {
+                    if (y < 12) continue
                     for (let x = 32; x < width; x += 32) {
                         ctx.beginPath()
                         ctx.arc(x, y, 1.2, 0, 2 * Math.PI)
                         ctx.fill()
                     }
+                }
             } else if (backend.pageType === "grid") {
-                // Squared paper: even 32 px cells that start where the writing
-                // margins do, so the first line sits inside the grid.
                 const step = 32
+                const off = scrollY % step
                 ctx.globalAlpha = 0.65
                 for (let x = 24; x < width - 20; x += step) {
                     ctx.beginPath()
@@ -111,7 +115,8 @@ Item {
                     ctx.lineTo(x, height - 24)
                     ctx.stroke()
                 }
-                for (let y = 24; y < height - 24; y += step) {
+                for (let y = 24 - off; y < height - 24; y += step) {
+                    if (y < 24) continue
                     ctx.beginPath()
                     ctx.moveTo(24, y)
                     ctx.lineTo(width - 24, y)
@@ -126,90 +131,116 @@ Item {
         Connections { target: backend; function onPageChanged() { paperLines.requestPaint() } }
     }
 
-    TextArea {
-        id: noteEdit
-        objectName: "noteEdit"
+    Flickable {
+        id: noteFlick
         anchors.fill: parent
-        leftPadding: notePage.noteX
-        rightPadding: 24
-        topPadding: notePage.noteY
-        bottomPadding: 24
-        textFormat: TextEdit.RichText
-        wrapMode: TextArea.Wrap
-        selectByMouse: true
-        persistentSelection: true
-        color: win.textColor
-        placeholderTextColor: win.inkSoft
-        selectedTextColor: theme.accentForeground
-        selectionColor: theme.accent
-        font.family: win.textFont
-        font.italic: win.textItalic
-        font.pixelSize: win.textSize
-        // Material floats a non-empty placeholder above the writing, which
-        // overlapped the first lines. Drop the hint as soon as there is text.
-        placeholderText: noteEdit.text.length === 0 ? qsTr("Write a note") : ""
-        background: Rectangle { color: "transparent" }
-        property bool loading: false
-        function loadFromBackend() {
-            loading = true
-            win.clearNoteSelection()
-            backend.applyPageText(noteEdit.textDocument)
-            loading = false
-            reflowTimer.restart()
+        clip: true
+        contentWidth: width
+        contentHeight: Math.max(height, noteEdit.implicitHeight + 64)
+        boundsBehavior: Flickable.StopAtBounds
+        onContentYChanged: paperLines.requestPaint()
+
+        function ensureVisible(r) {
+            if (contentY >= r.y - 16)
+                contentY = Math.max(0, r.y - 16)
+            else if (contentY + height <= r.y + r.height + 24)
+                contentY = Math.min(Math.max(0, contentHeight - height), r.y + r.height + 24 - height)
         }
-        function syncBulletState() {
-            if (noteEdit.activeFocus)
-                win.onBulletLine = backend.isBulletLine(noteEdit.textDocument, noteEdit.cursorPosition)
-        }
-        function handleBulletEnter(event) {
-            const pos = backend.handleBulletReturn(noteEdit.textDocument, noteEdit.cursorPosition)
-            if (pos >= 0) {
-                event.accepted = true
-                noteEdit.cursorPosition = pos
-                backend.storePageText(noteEdit.textDocument)
-                syncBulletState()
-            }
-        }
-        Keys.onReturnPressed: function(event) { handleBulletEnter(event) }
-        Keys.onEnterPressed: function(event) { handleBulletEnter(event) }
-        Component.onCompleted: {
-            loadFromBackend()
-            syncBulletState()
-        }
-        onTextChanged: {
-            if (!loading) {
-                backend.storePageText(noteEdit.textDocument)
-                if (notePage.photoObstacles.length > 0)
-                    reflowTimer.restart()
-            }
-            syncBulletState()
-        }
-        onSelectedTextChanged: {
-            if (selectedText.length > 0) {
-                win.activeNoteEdit = noteEdit
-                win.rememberNoteSelection(noteEdit, selectionStart, selectionEnd,
-                                          selectedText)
-            }
-        }
-        onCursorPositionChanged: {
-            // Placing the caret somewhere with no selection drops the saved
-            // range; the toolbar button never moves the cursor, so a real
-            // selection survives opening the palette.
-            if (selectedText.length === 0 && win.colorSelTarget === noteEdit)
+
+        TextArea {
+            id: noteEdit
+            objectName: "noteEdit"
+            x: 0
+            y: 0
+            width: noteFlick.width
+            height: Math.max(noteFlick.height, implicitHeight + 64)
+            leftPadding: notePage.noteX
+            rightPadding: 24
+            topPadding: notePage.noteY
+            bottomPadding: 36
+            textFormat: TextEdit.RichText
+            wrapMode: TextArea.Wrap
+            selectByMouse: true
+            persistentSelection: true
+            color: win.textColor
+            placeholderTextColor: win.inkSoft
+            selectedTextColor: theme.accentForeground
+            selectionColor: theme.accent
+            font.family: win.textFont
+            font.italic: win.textItalic
+            font.pixelSize: win.textSize
+            // Material floats a non-empty placeholder above the writing, which
+            // overlapped the first lines. Drop the hint as soon as there is text.
+            placeholderText: noteEdit.length === 0 ? qsTr("Write a note") : ""
+            background: Rectangle { color: "transparent" }
+            property bool loading: false
+            function loadFromBackend() {
+                loading = true
                 win.clearNoteSelection()
-            syncBulletState()
-        }
-        onActiveFocusChanged: {
-            if (activeFocus) {
-                win.activeNoteEdit = noteEdit
+                backend.applyPageText(noteEdit.textDocument)
+                loading = false
+                reflowTimer.restart()
+            }
+            function syncBulletState() {
+                if (noteEdit.activeFocus)
+                    win.onBulletLine = backend.isBulletLine(noteEdit.textDocument, noteEdit.cursorPosition)
+            }
+            function handleBulletEnter(event) {
+                const pos = backend.handleBulletReturn(noteEdit.textDocument, noteEdit.cursorPosition)
+                if (pos >= 0) {
+                    event.accepted = true
+                    noteEdit.cursorPosition = pos
+                    backend.storePageText(noteEdit.textDocument)
+                    syncBulletState()
+                    noteFlick.ensureVisible(noteEdit.cursorRectangle)
+                }
+            }
+            Keys.onReturnPressed: function(event) { handleBulletEnter(event) }
+            Keys.onEnterPressed: function(event) { handleBulletEnter(event) }
+            Component.onCompleted: {
+                loadFromBackend()
                 syncBulletState()
             }
+            onTextChanged: {
+                if (!loading) {
+                    backend.storePageText(noteEdit.textDocument)
+                    if (notePage.photoObstacles.length > 0)
+                        reflowTimer.restart()
+                }
+                syncBulletState()
+            }
+            onSelectedTextChanged: {
+                if (selectedText.length > 0) {
+                    win.activeNoteEdit = noteEdit
+                    win.rememberNoteSelection(noteEdit, selectionStart, selectionEnd,
+                                              selectedText)
+                }
+            }
+            onCursorPositionChanged: {
+                // Placing the caret somewhere with no selection drops the saved
+                // range; the toolbar button never moves the cursor, so a real
+                // selection survives opening the palette.
+                if (selectedText.length === 0 && win.colorSelTarget === noteEdit)
+                    win.clearNoteSelection()
+                syncBulletState()
+            }
+            onCursorRectangleChanged: if (activeFocus) noteFlick.ensureVisible(cursorRectangle)
+            onActiveFocusChanged: {
+                if (activeFocus) {
+                    win.activeNoteEdit = noteEdit
+                    syncBulletState()
+                }
+            }
+            onContentHeightChanged: paperLines.requestPaint()
+            onLineCountChanged: paperLines.requestPaint()
+            onTopPaddingChanged: { paperLines.requestPaint(); if (notePage.photoObstacles.length > 0) reflowTimer.restart() }
+            onWidthChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
+            onFontChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
         }
-        onContentHeightChanged: paperLines.requestPaint()
-        onLineCountChanged: paperLines.requestPaint()
-        onTopPaddingChanged: { paperLines.requestPaint(); if (notePage.photoObstacles.length > 0) reflowTimer.restart() }
-        onWidthChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
-        onFontChanged: if (notePage.photoObstacles.length > 0) reflowTimer.restart()
+
+        ScrollBar.vertical: ScrollBar {
+            policy: noteFlick.contentHeight > noteFlick.height + 8 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        }
     }
 
     MouseArea {
@@ -217,7 +248,7 @@ Item {
         objectName: "noteStartArea"
         anchors.fill: parent
         z: 2
-        enabled: noteEdit.text.trim() === ""
+        enabled: noteEdit.length === 0
         onClicked: function(mouse) {
             notePage.noteX = Math.max(12, Math.min(mouse.x, width - 80))
             notePage.noteY = notePage.alignedTop(mouse.y)
