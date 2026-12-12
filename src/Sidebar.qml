@@ -8,6 +8,7 @@ Rectangle {
     id: side
     color: ui.sunk
     clip: true
+    readonly property bool dayVisible: !backend.coverMode && !win.inFrontSection
 
     Rectangle {
         anchors.right: parent.right
@@ -129,11 +130,86 @@ Rectangle {
 
                 MiniCalendar { Layout.fillWidth: true }
 
+                // ── Front-matter trackers (Yearly Log & Habit Tracker) ──
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    spacing: 6
+
+                    AbstractButton {
+                        id: sideYearlyBtn
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        hoverEnabled: true
+                        onClicked: {
+                            win.trackerSingleSlot = 0
+                            backend.openFrontSection("yearly", backend.yearlySpread)
+                        }
+                        background: Rectangle {
+                            radius: ui.radiusSm
+                            color: backend.frontSection === "yearly" ? Qt.alpha(theme.accent, 0.22)
+                                   : sideYearlyBtn.hovered ? ui.hover : ui.raised
+                            border.color: backend.frontSection === "yearly" ? theme.accent : ui.border
+                        }
+                        contentItem: Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "list"
+                                size: 13
+                                color: backend.frontSection === "yearly" ? theme.accent : ui.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Yearly")
+                                color: backend.frontSection === "yearly" ? ui.text : ui.textBody
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+
+                    AbstractButton {
+                        id: sideHabitsBtn
+                        Layout.fillWidth: true
+                        implicitHeight: 32
+                        hoverEnabled: true
+                        onClicked: {
+                            win.trackerSingleSlot = 0
+                            backend.openFrontSection("habits", backend.habitSpread)
+                        }
+                        background: Rectangle {
+                            radius: ui.radiusSm
+                            color: backend.frontSection === "habits" ? Qt.alpha(theme.accent, 0.22)
+                                   : sideHabitsBtn.hovered ? ui.hover : ui.raised
+                            border.color: backend.frontSection === "habits" ? theme.accent : ui.border
+                        }
+                        contentItem: Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+                            Icon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "grid"
+                                size: 13
+                                color: backend.frontSection === "habits" ? theme.accent : ui.textMuted
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTr("Habits")
+                                color: backend.frontSection === "habits" ? ui.text : ui.textBody
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+                }
+
                 // ── Day checklist ──────────────────────────────────────
-                Rule { visible: !backend.coverMode }
+                Rule { visible: side.dayVisible }
                 SectionTitle {
                     id: todoTitle
-                    visible: !backend.coverMode
+                    visible: side.dayVisible
                     text: qsTr("Tasks of the day")
                     // Tasks moved on to tomorrow no longer count here.
                     readonly property var counts: {
@@ -153,7 +229,7 @@ Rectangle {
                 }
 
                 Repeater {
-                    model: backend.coverMode ? [] : backend.todos
+                    model: side.dayVisible ? backend.todos : []
                     delegate: Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.max(30, todoText.implicitHeight + 10)
@@ -235,7 +311,7 @@ Rectangle {
 
                 // Quick add: type and press Enter.
                 Item {
-                    visible: !backend.coverMode
+                    visible: side.dayVisible
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     Icon {
@@ -286,7 +362,7 @@ Rectangle {
                 AbstractButton {
                     id: carryButton
                     objectName: "carryOver"
-                    visible: !backend.coverMode && todoTitle.counts.open > 0
+                    visible: side.dayVisible && todoTitle.counts.open > 0
                              && backend.date !== backend.coverYear + "-12-31"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
@@ -317,13 +393,13 @@ Rectangle {
                 }
 
                 // ── Labels ─────────────────────────────────────────────
-                Rule { visible: !backend.coverMode }
+                Rule { visible: side.dayVisible }
                 SectionTitle {
-                    visible: !backend.coverMode
+                    visible: side.dayVisible
                     text: qsTr("Labels")
                 }
                 Flow {
-                    visible: !backend.coverMode
+                    visible: side.dayVisible
                     Layout.fillWidth: true
                     Layout.topMargin: 2
                     spacing: 6

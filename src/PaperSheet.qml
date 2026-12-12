@@ -10,6 +10,8 @@ Item {
     property string side: "single" // "single", "left" or "right"
     property string pageSource: "qrc:/NotesPage.qml"
     property bool drawHere: false
+    property bool dayHeader: true
+    property int pageSlot: 0
     property alias canvas: drawingCanvas
     property alias pageItem: pageLoader.item
     property alias imagesLayer: imageLayer
@@ -19,7 +21,6 @@ Item {
             pageLoader.item.syncPhotoObstacles(sheet.drawHere ? imageLayer.photoObstacles() : [])
     }
 
-    readonly property bool dayHeader: true
     // The bound edge needs room for the spiral holes.
     readonly property int bindMargin: 22
 
@@ -70,11 +71,11 @@ Item {
 
     ColumnLayout {
         anchors.fill: paper
-        anchors.leftMargin: (win.compact ? 14 : 26) + (sheet.side === "left" ? 0 : sheet.bindMargin)
-        anchors.rightMargin: (win.compact ? 14 : 26) + (sheet.side === "left" ? sheet.bindMargin : 0)
-        anchors.topMargin: win.compact ? 12 : 20
-        anchors.bottomMargin: win.compact ? 10 : 18
-        spacing: win.compact ? 8 : 12
+        anchors.leftMargin: (sheet.dayHeader ? (win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? 0 : sheet.bindMargin)
+        anchors.rightMargin: (sheet.dayHeader ? (win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? sheet.bindMargin : 0)
+        anchors.topMargin: sheet.dayHeader ? (win.compact ? 12 : 20) : 6
+        anchors.bottomMargin: sheet.dayHeader ? (win.compact ? 10 : 18) : 6
+        spacing: sheet.dayHeader ? (win.compact ? 8 : 12) : 0
 
         // Day heading: large date on the planning page, a quiet title on
         // the notes page so both halves of the book line up.
@@ -172,6 +173,13 @@ Item {
                 anchors.fill: parent
                 source: sheet.pageSource
                 onLoaded: sheet.syncPhotoObstacles()
+            }
+
+            Binding {
+                target: pageLoader.item
+                property: "pageSlot"
+                value: sheet.pageSlot
+                when: pageLoader.item !== null && pageLoader.item.hasOwnProperty("pageSlot")
             }
 
             // A click on empty paper behind page objects clears the selection

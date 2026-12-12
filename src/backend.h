@@ -52,6 +52,12 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList notebooks READ notebooks NOTIFY notebooksChanged)
     Q_PROPERTY(QString notebookId READ notebookId NOTIFY notebooksChanged)
     Q_PROPERTY(QString notebookName READ notebookName NOTIFY notebooksChanged)
+    Q_PROPERTY(QString frontSection READ frontSection WRITE setFrontSection NOTIFY frontSectionChanged)
+    Q_PROPERTY(int habitSpread READ habitSpread WRITE setHabitSpread NOTIFY trackersChanged)
+    Q_PROPERTY(int yearlySpread READ yearlySpread WRITE setYearlySpread NOTIFY trackersChanged)
+    Q_PROPERTY(QVariantList habitSheets READ habitSheets NOTIFY trackersChanged)
+    Q_PROPERTY(QVariantMap yearlyEntries READ yearlyEntries NOTIFY trackersChanged)
+    Q_PROPERTY(QVariantList yearlyExtraPages READ yearlyExtraPages NOTIFY trackersChanged)
 
 public:
     explicit Backend(const QString &dataDirectory = {}, QObject *parent = nullptr);
@@ -92,6 +98,12 @@ public:
     QVariantList notebooks() const { return m_notebooks; }
     QString notebookId() const { return m_notebookId; }
     QString notebookName() const;
+    QString frontSection() const { return m_frontSection; }
+    int habitSpread() const { return m_habitSpread; }
+    int yearlySpread() const { return m_yearlySpread; }
+    QVariantList habitSheets() const { return m_habitSheets; }
+    QVariantMap yearlyEntries() const { return m_yearlyEntries; }
+    QVariantList yearlyExtraPages() const { return m_yearlyExtraPages; }
 
     QStringList pageDates() const { return m_pages.keys(); }
     QString exportJson() const;
@@ -194,6 +206,33 @@ public:
     Q_INVOKABLE void switchNotebook(const QString &id);
     Q_INVOKABLE void renameNotebook(const QString &id, const QString &name);
 
+    // Front-matter spreads sitting right after the cover:
+    // Habit Tracker (12x31 year-in-pixels grids) and Yearly Log (3 months/page).
+    Q_INVOKABLE void setFrontSection(const QString &section);
+    Q_INVOKABLE void openFrontSection(const QString &section, int spreadIndex = 0);
+    Q_INVOKABLE void setHabitSpread(int spread);
+    Q_INVOKABLE void setYearlySpread(int spread);
+    Q_INVOKABLE int addHabitSheet();
+    Q_INVOKABLE void removeHabitSheet(int sheetIndex);
+    Q_INVOKABLE void setHabitSheetTitle(int sheetIndex, const QString &title);
+    Q_INVOKABLE void addHabitLegend(int sheetIndex, const QString &name, const QString &color);
+    Q_INVOKABLE void updateHabitLegend(int sheetIndex, int habitIndex,
+                                       const QString &name, const QString &color);
+    Q_INVOKABLE void removeHabitLegend(int sheetIndex, int habitIndex);
+    Q_INVOKABLE void toggleHabitMark(int sheetIndex, int month, int day, const QString &color);
+    Q_INVOKABLE void setYearlyText(int month, int day, const QString &text);
+    Q_INVOKABLE void setYearlyColor(int month, int day, const QString &color);
+    Q_INVOKABLE int addYearlyExtraPage();
+    Q_INVOKABLE void removeYearlyExtraPage(int extraIndex);
+    Q_INVOKABLE void setYearlyExtraTitle(int extraIndex, const QString &title);
+    Q_INVOKABLE void setYearlyExtraRow(int extraIndex, int rowIndex,
+                                       const QString &label, const QString &text,
+                                       const QString &color);
+    Q_INVOKABLE int daysInCoverMonth(int month) const;
+    Q_INVOKABLE int weekdayOfCoverDate(int month, int day) const;
+    Q_INVOKABLE int daysInYearMonth(int year, int month) const;
+    Q_INVOKABLE int weekdayOfDate(int year, int month, int day) const;
+
 signals:
     void dateChanged();
     void pageChanged();
@@ -214,6 +253,8 @@ signals:
     void notesChanged();
     void revisionChanged();
     void notebooksChanged();
+    void frontSectionChanged();
+    void trackersChanged();
 
 public slots:
     void savePage();
@@ -228,6 +269,8 @@ private:
     void persistPages();
     void persistCover();
     void persistReminders();
+    void persistTrackers();
+    void ensureDefaultHabitSheets();
     void notify(const QString &title);
     void say(const QString &text);
     void loadNotebooks();
@@ -239,6 +282,12 @@ private:
     QString m_dataDirectory;
     QVariantList m_notebooks;
     QString m_notebookId = "main";
+    QString m_frontSection; // "", "habits", "yearly"
+    int m_habitSpread = 0;
+    int m_yearlySpread = 0;
+    QVariantList m_habitSheets;
+    QVariantMap m_yearlyEntries;
+    QVariantList m_yearlyExtraPages;
     QVariantList m_todos;
     QStringList m_labels;
     QVariantList m_stickers;

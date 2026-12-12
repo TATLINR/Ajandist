@@ -201,6 +201,11 @@ QString Backend::exportJson() const {
     root.insert("cover", m_cover);
     root.insert("pages", m_pages);
     root.insert("reminders", QJsonArray::fromVariantList(m_reminders));
+    QJsonObject trackers;
+    trackers.insert("habitSheets", QJsonArray::fromVariantList(m_habitSheets));
+    trackers.insert("yearlyEntries", QJsonObject::fromVariantMap(m_yearlyEntries));
+    trackers.insert("yearlyExtraPages", QJsonArray::fromVariantList(m_yearlyExtraPages));
+    root.insert("trackers", trackers);
     return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
 }
 
@@ -234,19 +239,24 @@ void Backend::setDate(const QString &isoDate) {
     if (date > coverYearEnd())
         date = coverYearEnd();
     const bool wasCover = m_coverMode;
+    const bool wasFront = !m_frontSection.isEmpty();
     if (wasCover) {
         m_coverMode = false;
         lockCoverYear();
         emit coverModeChanged();
     }
+    if (wasFront) {
+        m_frontSection.clear();
+        emit frontSectionChanged();
+    }
     const bool changed = date != m_date;
-    if (!changed && !wasCover)
+    if (!changed && !wasCover && !wasFront)
         return;
     savePage();
     m_date = date;
     loadPage();
     emit dateChanged();
-    if (changed || wasCover)
+    if (changed || wasCover || wasFront)
         playPageSound();
 }
 
@@ -277,6 +287,11 @@ void Backend::goToday() {
 }
 
 void Backend::showCover() {
+    const bool hadFront = !m_frontSection.isEmpty();
+    if (hadFront) {
+        m_frontSection.clear();
+        emit frontSectionChanged();
+    }
     if (m_coverMode)
         return;
     savePage();
@@ -293,8 +308,16 @@ void Backend::lockCoverYear() {
 }
 
 void Backend::openNotebook() {
-    if (!m_coverMode)
+    const bool hadFront = !m_frontSection.isEmpty();
+    if (hadFront) {
+        m_frontSection.clear();
+        emit frontSectionChanged();
+    }
+    if (!m_coverMode) {
+        if (hadFront)
+            playPageSound();
         return;
+    }
     m_coverMode = false;
     lockCoverYear();
     // If the saved page belongs to another year, start at the chosen year.
@@ -551,6 +574,10 @@ void Backend::reflowTextAroundRects(QQuickTextDocument *document,
 
     auto *layout = qobject_cast<ObstacleTextLayout *>(doc->documentLayout());
     if (!layout) {
+        // Keep Qt's native QQuickTextDocument layout when there are no photos
+        // on the page, avoiding unnecessary custom layout swaps during page turns.
+        if (boxes.isEmpty())
+            return;
         layout = new ObstacleTextLayout(doc);
         doc->setDocumentLayout(layout);
     }
@@ -1495,6 +1522,7 @@ bool Backend::exportArchive(const QUrl &target) {
     savePage();
     persistCover();
     persistReminders();
+    persistTrackers();
     persistNotebooks();
     QString path = target.isLocalFile() ? target.toLocalFile() : target.toString();
     if (!path.endsWith(".zip", Qt::CaseInsensitive))
@@ -1516,7 +1544,7 @@ bool Backend::importArchive(const QUrl &source) {
     }
     // Only plain relative paths inside the data folder, of known kinds.
     static const QRegularExpression safe(
-        "^(notebooks/[a-z0-9-]{1,40}/)?((pages|cover|reminders)\\.json|images/[A-Za-z0-9-]+\\.(png|jpg|gif|webp|bmp|svg))$|^notebooks\\.json$|^stickers/[A-Za-z0-9-]+/[0-9]+\\.png$");
+        "^(notebooks/[a-z0-9-]{1,40}/)?((pages|cover|reminders|trackers)\\.json|images/[A-Za-z0-9-]+\\.(png|jpg|gif|webp|bmp|svg))$|^notebooks\\.json$|^stickers/[A-Za-z0-9-]+/[0-9]+\\.png$");
     const auto files = zip.fileInfoList();
     bool hasData = false;
     qint64 total = 0;
@@ -1672,6 +1700,7 @@ void Backend::switchNotebook(const QString &id) {
     m_saveTimer.stop();
     savePage();
     persistCover();
+    persistTrackers();
     m_notebookId = id;
     persistNotebooks();
     openDirectory();
@@ -1684,18 +1713,28 @@ void Backend::openDirectory() {
     m_pages = QJsonObject();
     m_cover = QJsonObject();
     m_reminders.clear();
+    m_habitSheets.clear();
+    m_yearlyEntries.clear();
+    m_yearlyExtraPages.clear();
+    m_habitSpread = 0;
+    m_yearlySpread = 0;
     load();
     m_date = QDate::currentDate();
     if (m_date < coverYearStart() || m_date > coverYearEnd())
         m_date = coverYearStart();
     loadPage();
     const bool wasCover = m_coverMode;
+    const bool wasFront = !m_frontSection.isEmpty();
+    m_frontSection.clear();
     m_coverMode = true;
     if (!wasCover)
         emit coverModeChanged();
+    if (wasFront)
+        emit frontSectionChanged();
     emit dateChanged();
     emit coverChanged();
     emit remindersChanged();
+    emit trackersChanged();
     ++m_revision;
     emit revisionChanged();
 }
@@ -1785,6 +1824,14 @@ void Backend::load() {
     QFile reminders(m_dataDirectory + "/reminders.json");
     if (reminders.open(QIODevice::ReadOnly))
         m_reminders = QJsonDocument::fromJson(reminders.readAll()).array().toVariantList();
+    QFile trackers(m_dataDirectory + "/trackers.json");
+    if (trackers.open(QIODevice::ReadOnly)) {
+        const QJsonObject obj = QJsonDocument::fromJson(trackers.readAll()).object();
+        m_habitSheets = obj.value("habitSheets").toArray().toVariantList();
+        m_yearlyEntries = obj.value("yearlyEntries").toObject().toVariantMap();
+        m_yearlyExtraPages = obj.value("yearlyExtraPages").toArray().toVariantList();
+    }
+    ensureDefaultHabitSheets();
 }
 
 void Backend::loadPage() {
@@ -1946,4 +1993,416 @@ void Backend::persistReminders() {
         return;
     file.write(QJsonDocument(QJsonArray::fromVariantList(m_reminders)).toJson(QJsonDocument::Indented));
     file.commit();
+}
+
+void Backend::persistTrackers() {
+    QJsonObject obj;
+    obj.insert("habitSheets", QJsonArray::fromVariantList(m_habitSheets));
+    obj.insert("yearlyEntries", QJsonObject::fromVariantMap(m_yearlyEntries));
+    obj.insert("yearlyExtraPages", QJsonArray::fromVariantList(m_yearlyExtraPages));
+    QSaveFile file(m_dataDirectory + "/trackers.json");
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(QJsonDocument(obj).toJson(QJsonDocument::Indented));
+    file.commit();
+}
+
+void Backend::ensureDefaultHabitSheets() {
+    if (!m_habitSheets.isEmpty())
+        return;
+    QVariantMap habit;
+    habit.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    habit.insert("name", QString());
+    habit.insert("color", "#e58a9e");
+    QVariantMap sheet;
+    sheet.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    sheet.insert("title", QString());
+    sheet.insert("habits", QVariantList{habit});
+    sheet.insert("marks", QVariantMap());
+    m_habitSheets << sheet;
+}
+
+void Backend::setFrontSection(const QString &section) {
+    const QString clean = (section == "habits" || section == "yearly") ? section : QString();
+    if (clean == m_frontSection)
+        return;
+    if (!clean.isEmpty() && m_coverMode) {
+        m_coverMode = false;
+        lockCoverYear();
+        emit coverModeChanged();
+    } else if (!clean.isEmpty()) {
+        savePage();
+    }
+    m_frontSection = clean;
+    emit frontSectionChanged();
+    playPageSound();
+}
+
+void Backend::openFrontSection(const QString &section, int spreadIndex) {
+    const QString clean = (section == "habits" || section == "yearly") ? section : QString();
+    if (clean == "habits") {
+        const int maxSpread = qMax(0, m_habitSheets.size() - 1);
+        m_habitSpread = qBound(0, spreadIndex, maxSpread);
+    } else if (clean == "yearly") {
+        const int totalYearlyPages = 4 + m_yearlyExtraPages.size();
+        const int maxSpread = qMax(0, (totalYearlyPages - 1) / 2);
+        m_yearlySpread = qBound(0, spreadIndex, maxSpread);
+    }
+    const bool wasCover = m_coverMode;
+    const bool sectionChanged = (clean != m_frontSection);
+    if (!clean.isEmpty() && wasCover) {
+        m_coverMode = false;
+        lockCoverYear();
+        emit coverModeChanged();
+    } else if (!clean.isEmpty()) {
+        savePage();
+    }
+    m_frontSection = clean;
+    if (sectionChanged)
+        emit frontSectionChanged();
+    emit trackersChanged();
+    playPageSound();
+}
+
+void Backend::setHabitSpread(int spread) {
+    const int maxSpread = qMax(0, m_habitSheets.size() - 1);
+    const int clamped = qBound(0, spread, maxSpread);
+    if (clamped == m_habitSpread)
+        return;
+    m_habitSpread = clamped;
+    emit trackersChanged();
+    playPageSound();
+}
+
+void Backend::setYearlySpread(int spread) {
+    const int totalYearlyPages = 4 + m_yearlyExtraPages.size();
+    const int maxSpread = qMax(0, (totalYearlyPages - 1) / 2);
+    const int clamped = qBound(0, spread, maxSpread);
+    if (clamped == m_yearlySpread)
+        return;
+    m_yearlySpread = clamped;
+    emit trackersChanged();
+    playPageSound();
+}
+
+int Backend::addHabitSheet() {
+    if (m_habitSheets.size() >= 12)
+        return m_habitSheets.size() - 1;
+    static const QStringList palette{"#e58a9e", "#ebd057", "#84c99b", "#7ab3e6", "#b89ae8", "#f0a476"};
+    const QString color = palette.at(m_habitSheets.size() % palette.size());
+    QVariantMap habit;
+    habit.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    habit.insert("name", QString());
+    habit.insert("color", color);
+    QVariantMap sheet;
+    sheet.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    sheet.insert("title", QString());
+    sheet.insert("habits", QVariantList{habit});
+    sheet.insert("marks", QVariantMap());
+    m_habitSheets << sheet;
+    const int newIdx = m_habitSheets.size() - 1;
+    m_habitSpread = newIdx;
+    persistTrackers();
+    emit trackersChanged();
+    playPageSound();
+    return newIdx;
+}
+
+void Backend::removeHabitSheet(int sheetIndex) {
+    if (sheetIndex < 1 || sheetIndex >= m_habitSheets.size())
+        return;
+    m_habitSheets.removeAt(sheetIndex);
+    const int maxSpread = qMax(0, m_habitSheets.size() - 1);
+    if (m_habitSpread > maxSpread)
+        m_habitSpread = maxSpread;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::setHabitSheetTitle(int sheetIndex, const QString &title) {
+    if (sheetIndex < 0 || sheetIndex >= m_habitSheets.size())
+        return;
+    QVariantMap sheet = m_habitSheets.at(sheetIndex).toMap();
+    const QString clean = title.trimmed().left(80);
+    if (sheet.value("title").toString() == clean)
+        return;
+    sheet.insert("title", clean);
+    m_habitSheets[sheetIndex] = sheet;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::addHabitLegend(int sheetIndex, const QString &name, const QString &color) {
+    if (sheetIndex < 0 || sheetIndex >= m_habitSheets.size())
+        return;
+    QVariantMap sheet = m_habitSheets.at(sheetIndex).toMap();
+    QVariantList habits = sheet.value("habits").toList();
+    if (habits.size() >= 10)
+        return;
+    static const QStringList palette{"#e58a9e", "#ebd057", "#84c99b", "#7ab3e6", "#b89ae8", "#f0a476", "#d98880", "#76c7c0"};
+    const QString validColor = (color.length() == 7 && color.startsWith('#') && QColor::isValidColorName(color))
+                                   ? color
+                                   : palette.at(habits.size() % palette.size());
+    QVariantMap item;
+    item.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    item.insert("name", name.trimmed().left(60));
+    item.insert("color", validColor);
+    habits << item;
+    sheet.insert("habits", habits);
+    m_habitSheets[sheetIndex] = sheet;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::updateHabitLegend(int sheetIndex, int habitIndex,
+                                const QString &name, const QString &color) {
+    if (sheetIndex < 0 || sheetIndex >= m_habitSheets.size())
+        return;
+    QVariantMap sheet = m_habitSheets.at(sheetIndex).toMap();
+    QVariantList habits = sheet.value("habits").toList();
+    if (habitIndex < 0 || habitIndex >= habits.size())
+        return;
+    QVariantMap item = habits.at(habitIndex).toMap();
+    const QString oldColor = item.value("color").toString();
+    const QString cleanName = name.left(60);
+    const QString cleanColor = (color.length() == 7 && color.startsWith('#') && QColor::isValidColorName(color))
+                                   ? color
+                                   : oldColor;
+    if (item.value("name").toString() == cleanName && oldColor == cleanColor)
+        return;
+    item.insert("name", cleanName);
+    item.insert("color", cleanColor);
+    habits[habitIndex] = item;
+    // Recolor existing marks (both solo string and multi-habit arrays) on this sheet.
+    if (oldColor != cleanColor && !oldColor.isEmpty()) {
+        QVariantMap marks = sheet.value("marks").toMap();
+        for (auto it = marks.begin(); it != marks.end(); ++it) {
+            if (it.value().typeId() == QMetaType::QVariantList) {
+                QVariantList cols = it.value().toList();
+                bool changed = false;
+                for (int i = 0; i < cols.size(); ++i) {
+                    if (cols.at(i).toString().compare(oldColor, Qt::CaseInsensitive) == 0) {
+                        cols[i] = cleanColor;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    it.value() = cols;
+            } else if (it.value().toString().compare(oldColor, Qt::CaseInsensitive) == 0) {
+                it.value() = cleanColor;
+            }
+        }
+        sheet.insert("marks", marks);
+    }
+    sheet.insert("habits", habits);
+    m_habitSheets[sheetIndex] = sheet;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::removeHabitLegend(int sheetIndex, int habitIndex) {
+    if (sheetIndex < 0 || sheetIndex >= m_habitSheets.size())
+        return;
+    QVariantMap sheet = m_habitSheets.at(sheetIndex).toMap();
+    QVariantList habits = sheet.value("habits").toList();
+    if (habits.size() <= 1 || habitIndex < 0 || habitIndex >= habits.size())
+        return;
+    habits.removeAt(habitIndex);
+    sheet.insert("habits", habits);
+    m_habitSheets[sheetIndex] = sheet;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::toggleHabitMark(int sheetIndex, int month, int day, const QString &color) {
+    if (sheetIndex < 0 || sheetIndex >= m_habitSheets.size())
+        return;
+    if (month < 1 || month > 12 || day < 1 || day > daysInCoverMonth(month))
+        return;
+    if (color.length() != 7 || !color.startsWith('#') || !QColor::isValidColorName(color))
+        return;
+    QVariantMap sheet = m_habitSheets.at(sheetIndex).toMap();
+    QVariantMap marks = sheet.value("marks").toMap();
+    const QString key = QString("%1-%2").arg(month, 2, 10, QChar('0')).arg(day, 2, 10, QChar('0'));
+
+    QStringList existing;
+    if (marks.contains(key)) {
+        const QVariant val = marks.value(key);
+        if (val.typeId() == QMetaType::QVariantList) {
+            for (const QVariant &v : val.toList()) {
+                const QString c = v.toString();
+                if (!c.isEmpty())
+                    existing << c;
+            }
+        } else {
+            const QString c = val.toString();
+            if (!c.isEmpty())
+                existing << c;
+        }
+    }
+
+    int found = -1;
+    for (int i = 0; i < existing.size(); ++i) {
+        if (existing.at(i).compare(color, Qt::CaseInsensitive) == 0) {
+            found = i;
+            break;
+        }
+    }
+    if (found >= 0)
+        existing.removeAt(found);
+    else
+        existing << color;
+
+    if (existing.isEmpty()) {
+        marks.remove(key);
+    } else if (existing.size() == 1) {
+        marks.insert(key, existing.first());
+    } else {
+        QVariantList list;
+        for (const QString &c : existing)
+            list << c;
+        marks.insert(key, list);
+    }
+    sheet.insert("marks", marks);
+    m_habitSheets[sheetIndex] = sheet;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::setYearlyText(int month, int day, const QString &text) {
+    if (month < 1 || month > 12 || day < 1 || day > daysInCoverMonth(month))
+        return;
+    const QString key = QString("%1-%2").arg(month, 2, 10, QChar('0')).arg(day, 2, 10, QChar('0'));
+    QVariantMap entry = m_yearlyEntries.value(key).toMap();
+    const QString clean = text.left(180);
+    if (entry.value("text").toString() == clean)
+        return;
+    if (clean.isEmpty() && entry.value("color").toString().isEmpty()) {
+        m_yearlyEntries.remove(key);
+    } else {
+        entry.insert("text", clean);
+        m_yearlyEntries.insert(key, entry);
+    }
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::setYearlyColor(int month, int day, const QString &color) {
+    if (month < 1 || month > 12 || day < 1 || day > daysInCoverMonth(month))
+        return;
+    const QString clean = (color.length() == 7 && color.startsWith('#') && QColor::isValidColorName(color))
+                              ? color
+                              : QString();
+    const QString key = QString("%1-%2").arg(month, 2, 10, QChar('0')).arg(day, 2, 10, QChar('0'));
+    QVariantMap entry = m_yearlyEntries.value(key).toMap();
+    if (entry.value("color").toString() == clean)
+        return;
+    if (clean.isEmpty() && entry.value("text").toString().isEmpty()) {
+        m_yearlyEntries.remove(key);
+    } else {
+        if (clean.isEmpty())
+            entry.remove("color");
+        else
+            entry.insert("color", clean);
+        m_yearlyEntries.insert(key, entry);
+    }
+    persistTrackers();
+    emit trackersChanged();
+}
+
+int Backend::addYearlyExtraPage() {
+    if (m_yearlyExtraPages.size() >= 8)
+        return m_yearlyExtraPages.size() - 1;
+    QVariantMap page;
+    page.insert("id", QUuid::createUuid().toString(QUuid::WithoutBraces));
+    page.insert("title", QString());
+    page.insert("rows", QVariantList());
+    m_yearlyExtraPages << page;
+    const int extraIdx = m_yearlyExtraPages.size() - 1;
+    // Base yearly spreads are 0 (Jan-Jun, pages 0-1) and 1 (Jul-Dec, pages 2-3); extra pages start at page 4 (spread 2).
+    m_yearlySpread = (4 + extraIdx) / 2;
+    persistTrackers();
+    emit trackersChanged();
+    playPageSound();
+    return extraIdx;
+}
+
+void Backend::removeYearlyExtraPage(int extraIndex) {
+    if (extraIndex < 0 || extraIndex >= m_yearlyExtraPages.size())
+        return;
+    m_yearlyExtraPages.removeAt(extraIndex);
+    const int totalPages = 4 + m_yearlyExtraPages.size();
+    const int maxSpread = qMax(0, (totalPages - 1) / 2);
+    if (m_yearlySpread > maxSpread)
+        m_yearlySpread = maxSpread;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::setYearlyExtraTitle(int extraIndex, const QString &title) {
+    if (extraIndex < 0 || extraIndex >= m_yearlyExtraPages.size())
+        return;
+    QVariantMap page = m_yearlyExtraPages.at(extraIndex).toMap();
+    const QString clean = title.left(80);
+    if (page.value("title").toString() == clean)
+        return;
+    page.insert("title", clean);
+    m_yearlyExtraPages[extraIndex] = page;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+void Backend::setYearlyExtraRow(int extraIndex, int rowIndex,
+                                const QString &label, const QString &text,
+                                const QString &color) {
+    if (extraIndex < 0 || extraIndex >= m_yearlyExtraPages.size() || rowIndex < 0 || rowIndex >= 31)
+        return;
+    QVariantMap page = m_yearlyExtraPages.at(extraIndex).toMap();
+    QVariantList rows = page.value("rows").toList();
+    while (rows.size() <= rowIndex)
+        rows << QVariantMap();
+    QVariantMap row = rows.at(rowIndex).toMap();
+    const QString cleanLabel = label.left(20);
+    const QString cleanText = text.left(200);
+    const QString cleanColor = (color.length() == 7 && color.startsWith('#') && QColor::isValidColorName(color))
+                                   ? color
+                                   : QString();
+    if (row.value("label").toString() == cleanLabel
+        && row.value("text").toString() == cleanText
+        && row.value("color").toString() == cleanColor)
+        return;
+    row.insert("label", cleanLabel);
+    row.insert("text", cleanText);
+    if (cleanColor.isEmpty())
+        row.remove("color");
+    else
+        row.insert("color", cleanColor);
+    rows[rowIndex] = row;
+    page.insert("rows", rows);
+    m_yearlyExtraPages[extraIndex] = page;
+    persistTrackers();
+    emit trackersChanged();
+}
+
+int Backend::daysInCoverMonth(int month) const {
+    return daysInYearMonth(coverYearStart().year(), month);
+}
+
+int Backend::weekdayOfCoverDate(int month, int day) const {
+    return weekdayOfDate(coverYearStart().year(), month, day);
+}
+
+int Backend::daysInYearMonth(int year, int month) const {
+    if (month < 1 || month > 12)
+        return 31;
+    const int y = (year >= 1900 && year <= 9999) ? year : coverYearStart().year();
+    return QDate(y, month, 1).daysInMonth();
+}
+
+int Backend::weekdayOfDate(int year, int month, int day) const {
+    if (month < 1 || month > 12)
+        return 1;
+    const int y = (year >= 1900 && year <= 9999) ? year : coverYearStart().year();
+    const QDate d(y, month, day);
+    return d.isValid() ? d.dayOfWeek() : 1;
 }

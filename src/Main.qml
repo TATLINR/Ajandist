@@ -68,8 +68,13 @@ ApplicationWindow {
     property bool monthIntroEnabled: false
     property bool pageTurnEnabled: true
     readonly property bool turning: pageTurn.busy
+    readonly property bool inFrontSection: !backend.coverMode && backend.frontSection !== ""
+    property string yearlyBrushColor: "#e8d5b7"
+    readonly property var yearlyBrushColors: ["#e8d5b7", "#f2b8c6", "#f3e48c", "#c5e3b0", "#bdd8f2", "#d9c4ef"]
+    property int activeHabitIndex: 0
+    property int trackerSingleSlot: 0
 
-    // Turning by hand from a page edge.
+    // Turning by hand from a page edge works on daily AND front-matter pages.
     function startPull(delta) {
         if (!pageTurnEnabled || backend.coverMode)
             return false
@@ -78,14 +83,116 @@ ApplicationWindow {
     function pullTo(amount) { pageTurn.dragTo(amount) }
     function releasePull(commit) { pageTurn.endDrag(commit) }
 
-    // One day forward or back, turned in 3D when the book is open.
+    function maxHabitSpread() {
+        return Math.max(0, backend.habitSheets.length - 1)
+    }
+    function maxYearlySpread() {
+        return Math.max(0, Math.floor((4 + backend.yearlyExtraPages.length - 1) / 2))
+    }
+
+    // Moves one physical page/spread through the book and returns true when
+    // the view actually changed (used by PageTurn's 3D curl animation).
+    // Order: Cover -> Yearly Log -> Habit Tracker -> Daily Pages.
+    function stepBook(delta) {
+        if (backend.coverMode) {
+            if (delta > 0) {
+                backend.openFrontSection("yearly", 0)
+                return true
+            }
+            return false
+        }
+        if (backend.frontSection === "yearly") {
+            const maxS = maxYearlySpread()
+            const totalPages = 4 + backend.yearlyExtraPages.length
+            if (!win.spread) {
+                if (delta > 0 && win.trackerSingleSlot === 0
+                    && backend.yearlySpread * 2 + 1 < totalPages) {
+                    win.trackerSingleSlot = 1
+                    backend.playPageSound()
+                    return true
+                }
+                if (delta < 0 && win.trackerSingleSlot === 1) {
+                    win.trackerSingleSlot = 0
+                    backend.playPageSound()
+                    return true
+                }
+            }
+            if (delta < 0) {
+                if (backend.yearlySpread > 0) {
+                    win.trackerSingleSlot = win.spread ? 0 : 1
+                    backend.setYearlySpread(backend.yearlySpread - 1)
+                    return true
+                }
+                win.trackerSingleSlot = 0
+                backend.showCover()
+                return false
+            }
+            if (backend.yearlySpread < maxS) {
+                win.trackerSingleSlot = 0
+                backend.setYearlySpread(backend.yearlySpread + 1)
+                return true
+            }
+            win.trackerSingleSlot = 0
+            backend.openFrontSection("habits", 0)
+            return true
+        }
+        if (backend.frontSection === "habits") {
+            const maxS = maxHabitSpread()
+            if (!win.spread) {
+                if (delta > 0 && win.trackerSingleSlot === 0) {
+                    win.trackerSingleSlot = 1
+                    backend.playPageSound()
+                    return true
+                }
+                if (delta < 0 && win.trackerSingleSlot === 1) {
+                    win.trackerSingleSlot = 0
+                    backend.playPageSound()
+                    return true
+                }
+            }
+            if (delta < 0) {
+                if (backend.habitSpread > 0) {
+                    win.trackerSingleSlot = win.spread ? 0 : 1
+                    backend.setHabitSpread(backend.habitSpread - 1)
+                    return true
+                }
+                win.trackerSingleSlot = win.spread ? 0 : 1
+                backend.openFrontSection("yearly", maxYearlySpread())
+                return true
+            }
+            if (backend.habitSpread < maxS) {
+                win.trackerSingleSlot = 0
+                backend.setHabitSpread(backend.habitSpread + 1)
+                return true
+            }
+            win.trackerSingleSlot = 0
+            backend.openNotebook()
+            return true
+        }
+        if (delta < 0 && backend.date === backend.coverYear + "-01-01") {
+            win.trackerSingleSlot = win.spread ? 0 : 1
+            backend.openFrontSection("habits", maxHabitSpread())
+            return true
+        }
+        const before = backend.date
+        backend.stepDay(delta)
+        return backend.date !== before
+    }
+
+    // One page/day forward or back, always turned with the 3D PageTurn curl
+    // across Yearly Log (Jan–Jun / Jul–Dec), Habit Tracker, and Daily Pages.
     function turnDay(delta) {
-        if (backend.coverMode && delta > 0 && pageTurnEnabled) {
-            coverPage.turnToPlanner()
+        if (backend.coverMode) {
+            if (delta > 0) {
+                if (pageTurnEnabled)
+                    coverPage.turnToPlanner("yearly")
+                else
+                    backend.openFrontSection("yearly", 0)
+            }
             return
         }
-        if (!pageTurnEnabled || backend.coverMode || win.drawMode)
-            backend.stepDay(delta)
+        if (!pageTurnEnabled || win.drawMode)
+            stepBook(delta)
         else
             pageTurn.turn(delta)
     }
@@ -218,6 +325,14 @@ ApplicationWindow {
         target: backend
         function onDateChanged() { win.clearSelection() }
         function onCoverModeChanged() { win.clearSelection() }
+        function onFrontSectionChanged() {
+            win.clearSelection()
+            if (backend.frontSection !== "") {
+                win.startDrawing(false)
+                win.stickerGlyph = ""
+                win.placeTextMode = false
+            }
+        }
     }
     // The note TextArea currently owning the selection; used to colour only
     // the selected text instead of the whole page.
@@ -552,8 +667,13 @@ ApplicationWindow {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         spacing: 8
                                         Text {
-                                            text: backend.coverMode ? qsTr("Cover") + " · " + backend.coverYear
-                                                                    : backend.longDate
+                                            text: backend.coverMode
+                                                  ? qsTr("Cover") + " · " + backend.coverYear
+                                                  : backend.frontSection === "habits"
+                                                    ? qsTr("Habit Tracker") + " · " + backend.coverYear
+                                                    : backend.frontSection === "yearly"
+                                                      ? qsTr("Yearly Log") + " · " + backend.coverYear
+                                                      : backend.longDate
                                             color: ui.text
                                             font.pixelSize: win.compact ? 15 : 17
                                             font.weight: Font.DemiBold
@@ -569,7 +689,7 @@ ApplicationWindow {
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: backend.coverMode
+                                        text: (backend.coverMode || win.inFrontSection)
                                               ? backend.notebookName
                                               : qsTr("Week %1").arg(win.isoWeek(backend.date))
                                         color: ui.textMuted
@@ -585,6 +705,32 @@ ApplicationWindow {
                             checked: searchPanel.opened
                             tip: qsTr("Search") + "  (Ctrl+F)"
                             onClicked: searchPanel.open()
+                        }
+                        IconButton {
+                            iconName: "list"
+                            checked: backend.frontSection === "yearly"
+                            tip: qsTr("Yearly Log")
+                            onClicked: {
+                                if (backend.frontSection === "yearly")
+                                    backend.openNotebook()
+                                else {
+                                    win.trackerSingleSlot = 0
+                                    backend.openFrontSection("yearly", backend.yearlySpread)
+                                }
+                            }
+                        }
+                        IconButton {
+                            iconName: "grid"
+                            checked: backend.frontSection === "habits"
+                            tip: qsTr("Habit Tracker")
+                            onClicked: {
+                                if (backend.frontSection === "habits")
+                                    backend.openNotebook()
+                                else {
+                                    win.trackerSingleSlot = 0
+                                    backend.openFrontSection("habits", backend.habitSpread)
+                                }
+                            }
                         }
                         IconButton {
                             iconName: "book"
@@ -626,12 +772,12 @@ ApplicationWindow {
                         z: 10
                         anchors.top: parent.top
                         anchors.horizontalCenter: book.horizontalCenter
-                        visible: !backend.coverMode
+                        visible: !backend.coverMode && !win.inFrontSection
                     }
 
                     Item {
                         id: book
-                        readonly property real topPad: backend.coverMode ? 4 : formatBar.height + 8
+                        readonly property real topPad: (backend.coverMode || win.inFrontSection) ? 10 : formatBar.height + 8
                         readonly property real sidePad: win.compact ? 10 : 22
                         readonly property real bottomPad: win.compact ? 10 : 20
                         readonly property real availW: Math.max(240, parent.width - sidePad * 2)
@@ -659,8 +805,14 @@ ApplicationWindow {
                             height: parent.height
                             visible: !win.spread
                             side: "single"
-                            drawHere: true
-                            pageSource: backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml"
+                            dayHeader: !win.inFrontSection
+                            pageSlot: win.trackerSingleSlot
+                            drawHere: !win.inFrontSection
+                            pageSource: backend.frontSection === "habits"
+                                        ? "qrc:/HabitTrackerPage.qml"
+                                        : backend.frontSection === "yearly"
+                                          ? "qrc:/YearlyLogPage.qml"
+                                          : (backend.pageType === "agenda" ? "qrc:/AgendaPage.qml" : "qrc:/NotesPage.qml")
                             onTurn: function(delta) { win.turnDay(delta) }
                         }
 
@@ -671,7 +823,13 @@ ApplicationWindow {
                             height: parent.height
                             visible: win.spread
                             side: "left"
-                            pageSource: "qrc:/AgendaPage.qml"
+                            dayHeader: !win.inFrontSection
+                            pageSlot: 0
+                            pageSource: backend.frontSection === "habits"
+                                        ? "qrc:/HabitTrackerPage.qml"
+                                        : backend.frontSection === "yearly"
+                                          ? "qrc:/YearlyLogPage.qml"
+                                          : "qrc:/AgendaPage.qml"
                             onTurn: function(delta) { win.turnDay(delta) }
                         }
 
@@ -683,8 +841,14 @@ ApplicationWindow {
                             height: parent.height
                             visible: win.spread
                             side: "right"
-                            drawHere: true
-                            pageSource: "qrc:/NotesPage.qml"
+                            dayHeader: !win.inFrontSection
+                            pageSlot: 1
+                            drawHere: !win.inFrontSection
+                            pageSource: backend.frontSection === "habits"
+                                        ? "qrc:/HabitTrackerPage.qml"
+                                        : backend.frontSection === "yearly"
+                                          ? "qrc:/YearlyLogPage.qml"
+                                          : "qrc:/NotesPage.qml"
                             onTurn: function(delta) { win.turnDay(delta) }
                         }
 
@@ -696,6 +860,7 @@ ApplicationWindow {
                             leftPage: leftSheet
                             rightPage: rightSheet
                             spread: win.spread
+                            stepFunc: win.stepBook
                         }
 
                         // The coil holds both halves of the open book, or

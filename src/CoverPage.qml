@@ -24,13 +24,15 @@ Item {
 
     // 0 = first page lying on the right, 1 = turned over onto the left.
     property real turn: 0
+    property string turnTarget: "yearly" // "yearly" (first page after cover) or "daily"
     readonly property bool turning: turnAnim.running
 
-    // "Open the planner": the first page turns over like any other page,
-    // then the planner takes over (Main fades the cover out).
-    function turnToPlanner() {
+    // "Open the planner" / next page: turns the first page over to the
+    // Yearly Log sitting right after the cover.
+    function turnToPlanner(targetSection) {
         if (turnAnim.running)
             return
+        turnTarget = targetSection || "yearly"
         autoOpen.stop()
         openAnim.stop()
         progress = 1
@@ -46,7 +48,14 @@ Item {
         to: 1
         duration: 700
         easing.type: Easing.InOutSine
-        onFinished: backend.openNotebook()
+        onFinished: {
+            if (cover.turnTarget === "habits")
+                backend.openFrontSection("habits", 0)
+            else if (cover.turnTarget === "yearly")
+                backend.openFrontSection("yearly", 0)
+            else
+                backend.openNotebook()
+        }
     }
 
     function openCover() {
@@ -224,35 +233,63 @@ Item {
 
                 Item { Layout.fillHeight: true }
 
-                AbstractButton {
-                    id: openButton
-                    objectName: "openPlanner"
-                    Layout.alignment: Qt.AlignRight
-                    implicitWidth: openRow.implicitWidth + 40
-                    implicitHeight: 46
-                    hoverEnabled: true
-                    onClicked: cover.turnToPlanner()
-                    background: Rectangle {
-                        radius: 23
-                        color: openButton.hovered ? Qt.alpha(win.ink, 0.9) : win.ink
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    AbstractButton {
+                        id: goTodayButton
+                        implicitWidth: goTodayText.implicitWidth + 24
+                        implicitHeight: 40
+                        hoverEnabled: true
+                        onClicked: cover.turnToPlanner("daily")
+                        background: Rectangle {
+                            radius: 20
+                            color: goTodayButton.hovered ? Qt.alpha(win.ink, 0.1) : "transparent"
+                            border.color: win.rule
+                        }
+                        contentItem: Text {
+                            id: goTodayText
+                            text: qsTr("Go to days")
+                            color: win.inkSoft
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                     }
-                    contentItem: Item {
-                        Row {
-                            id: openRow
-                            anchors.centerIn: parent
-                            spacing: 8
-                            Text {
-                                text: qsTr("Open the planner")
-                                color: win.paper
-                                font.pixelSize: 15
-                                font.weight: Font.DemiBold
-                            }
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: "chevron-right"
-                                size: 16
-                                stroke: 2.4
-                                color: win.paper
+
+                    Item { Layout.fillWidth: true }
+
+                    AbstractButton {
+                        id: openButton
+                        objectName: "openPlanner"
+                        implicitWidth: openRow.implicitWidth + 40
+                        implicitHeight: 46
+                        hoverEnabled: true
+                        onClicked: cover.turnToPlanner("yearly")
+                        background: Rectangle {
+                            radius: 23
+                            color: openButton.hovered ? Qt.alpha(win.ink, 0.9) : win.ink
+                        }
+                        contentItem: Item {
+                            Row {
+                                id: openRow
+                                anchors.centerIn: parent
+                                spacing: 8
+                                Text {
+                                    text: qsTr("Open the planner")
+                                    color: win.paper
+                                    font.pixelSize: 15
+                                    font.weight: Font.DemiBold
+                                }
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: "chevron-right"
+                                    size: 16
+                                    stroke: 2.4
+                                    color: win.paper
+                                }
                             }
                         }
                     }

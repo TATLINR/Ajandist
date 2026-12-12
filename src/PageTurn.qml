@@ -14,6 +14,8 @@ Item {
     required property Item rightPage
     property bool spread: false
     property int duration: 620
+    // Optional custom page-stepping hook: function(delta) -> bool (moved).
+    property var stepFunc: null
 
     readonly property bool busy: phase !== ""
     // "" idle, "grab" waiting for the snapshot, "run" animating.
@@ -97,8 +99,10 @@ Item {
             }, Qt.size(Math.ceil(sheet.width * dpr), Math.ceil(sheet.height * dpr)))
             if (!ok) {
                 phase = ""
-                if (!manual)
-                    backend.stepDay(delta)
+                if (!manual) {
+                    if (stepFunc) stepFunc(delta)
+                    else backend.stepDay(delta)
+                }
                 manual = false
                 return
             }
@@ -106,9 +110,15 @@ Item {
     }
 
     function begin() {
-        const before = backend.date
-        backend.stepDay(dir)
-        if (backend.date === before || backend.coverMode) {
+        let moved = false
+        if (stepFunc) {
+            moved = stepFunc(dir)
+        } else {
+            const before = backend.date
+            backend.stepDay(dir)
+            moved = (backend.date !== before)
+        }
+        if (!moved || backend.coverMode) {
             reset()
             return
         }
@@ -160,10 +170,11 @@ Item {
     }
 
     function finish() {
-        // A cancelled drag puts the day back as it was.
+        // A cancelled drag puts the page back as it was.
         if (cancelling) {
             cancelling = false
-            backend.stepDay(-dir)
+            if (stepFunc) stepFunc(-dir)
+            else backend.stepDay(-dir)
         }
         reset()
     }

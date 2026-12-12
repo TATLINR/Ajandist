@@ -136,7 +136,7 @@ Item {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: Math.max(height, noteEdit.implicitHeight + 64)
+        contentHeight: Math.max(height, noteEdit.contentHeight + noteEdit.topPadding + noteEdit.bottomPadding + 36)
         boundsBehavior: Flickable.StopAtBounds
         onContentYChanged: paperLines.requestPaint()
 
@@ -153,7 +153,7 @@ Item {
             x: 0
             y: 0
             width: noteFlick.width
-            height: Math.max(noteFlick.height, implicitHeight + 64)
+            height: Math.max(noteFlick.height, contentHeight + topPadding + bottomPadding + 36)
             leftPadding: notePage.noteX
             rightPadding: 24
             topPadding: notePage.noteY

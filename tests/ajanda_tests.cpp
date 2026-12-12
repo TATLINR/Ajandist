@@ -1253,6 +1253,99 @@ private slots:
         QCOMPARE(Translator::pluralCategory("ja", 1), QString("other"));
     }
 
+    void habitTrackerPersistsAndValidatesCalendarDates()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.path());
+            QCOMPARE(backend.habitSheets().size(), 1);
+            backend.openFrontSection("habits", 0);
+            QCOMPARE(backend.frontSection(), QString("habits"));
+            QVERIFY(!backend.coverMode());
+
+            backend.updateHabitLegend(0, 0, "Kitap okuma", "#e58a9e");
+            backend.toggleHabitMark(0, 1, 15, "#e58a9e");
+            // Invalid date (Feb 30 in 2026) must be ignored.
+            backend.toggleHabitMark(0, 2, 30, "#e58a9e");
+            // Calendar day counts & weekdays follow the exact year (including leap years).
+            QCOMPARE(backend.daysInYearMonth(2026, 2), 28);
+            QCOMPARE(backend.daysInYearMonth(2028, 2), 29);
+            QCOMPARE(backend.daysInYearMonth(2026, 4), 30);
+            QCOMPARE(backend.daysInYearMonth(2026, 1), 31);
+            QCOMPARE(backend.weekdayOfDate(2026, 1, 1), 4);  // 2026-01-01 Thursday
+            QCOMPARE(backend.weekdayOfDate(2027, 1, 1), 5);  // 2027-01-01 Friday
+            QCOMPARE(backend.weekdayOfDate(2028, 2, 29), 2); // 2028-02-29 Tuesday
+            const QVariantMap marks = backend.habitSheets().at(0).toMap().value("marks").toMap();
+            QCOMPARE(marks.value("01-15").toString(), QString("#e58a9e"));
+            QVERIFY(!marks.contains("02-30"));
+
+            // Recolouring the legend item updates existing marks.
+            backend.updateHabitLegend(0, 0, "Kitap okuma", "#84c99b");
+            QCOMPARE(backend.habitSheets().at(0).toMap().value("marks").toMap().value("01-15").toString(),
+                     QString("#84c99b"));
+
+            // Adding a second habit with its own colour allows multi-colour same-day marks.
+            backend.addHabitLegend(0, "Spor", "#ebd057");
+            backend.toggleHabitMark(0, 1, 15, "#ebd057");
+            const QVariantList multi = backend.habitSheets().at(0).toMap().value("marks").toMap().value("01-15").toList();
+            QCOMPARE(multi.size(), 2);
+            QCOMPARE(multi.at(0).toString(), QString("#84c99b"));
+            QCOMPARE(multi.at(1).toString(), QString("#ebd057"));
+            // Toggling only the second habit leaves the first intact.
+            backend.toggleHabitMark(0, 1, 15, "#ebd057");
+            QCOMPARE(backend.habitSheets().at(0).toMap().value("marks").toMap().value("01-15").toString(),
+                     QString("#84c99b"));
+
+            // Adding a second habit spread moves to spread 1.
+            QCOMPARE(backend.addHabitSheet(), 1);
+            QCOMPARE(backend.habitSheets().size(), 2);
+            QCOMPARE(backend.habitSpread(), 1);
+        }
+        {
+            Backend reopened(dir.path());
+            QCOMPARE(reopened.habitSheets().size(), 2);
+            const QVariantMap sheet0 = reopened.habitSheets().at(0).toMap();
+            QCOMPARE(sheet0.value("habits").toList().at(0).toMap().value("name").toString(),
+                     QString("Kitap okuma"));
+            QCOMPARE(sheet0.value("marks").toMap().value("01-15").toString(), QString("#84c99b"));
+        }
+    }
+
+    void yearlyLogAndExtraPagesSurviveArchiveRoundTrip()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir targetDir;
+        const QUrl archiveUrl = QUrl::fromLocalFile(targetDir.path() + "/backup.zip");
+        {
+            Backend backend(dir.path());
+            backend.openFrontSection("yearly", 0);
+            QCOMPARE(backend.frontSection(), QString("yearly"));
+            backend.setYearlyText(1, 2, "Ruhların Sonbaharı");
+            backend.setYearlyColor(1, 2, "#e8d5b7");
+            backend.setYearlyText(2, 30, "Impossible");
+            QVERIFY(!backend.yearlyEntries().contains("02-30"));
+
+            QCOMPARE(backend.addYearlyExtraPage(), 0);
+            QCOMPARE(backend.yearlySpread(), 2);
+            backend.setYearlyExtraTitle(0, "Okunan Kitaplar");
+            backend.setYearlyExtraRow(0, 0, "Ocak", "Gece Yarısı Kütüphanesi", "#f3e48c");
+            QVERIFY(backend.exportArchive(archiveUrl));
+        }
+        QTemporaryDir restoredDir;
+        {
+            Backend restored(restoredDir.path());
+            QVERIFY(restored.importArchive(archiveUrl));
+            const QVariantMap jan2 = restored.yearlyEntries().value("01-02").toMap();
+            QCOMPARE(jan2.value("text").toString(), QString("Ruhların Sonbaharı"));
+            QCOMPARE(jan2.value("color").toString(), QString("#e8d5b7"));
+            QCOMPARE(restored.yearlyExtraPages().size(), 1);
+            const QVariantMap extra = restored.yearlyExtraPages().at(0).toMap();
+            QCOMPARE(extra.value("title").toString(), QString("Okunan Kitaplar"));
+            QCOMPARE(extra.value("rows").toList().at(0).toMap().value("text").toString(),
+                     QString("Gece Yarısı Kütüphanesi"));
+        }
+    }
+
 private:
     static void write(const QString &path, const QByteArray &contents)
     {
