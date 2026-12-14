@@ -32,6 +32,8 @@ Item {
     property int released: 0     // 0 still held, 1 let go to turn, -1 let go to cancel
     property bool cancelling: false
 
+    signal turnFinished()
+
     function beginDrag(delta) {
         if (busy)
             return false
@@ -171,12 +173,15 @@ Item {
 
     function finish() {
         // A cancelled drag puts the page back as it was.
+        const cancelled = cancelling
         if (cancelling) {
-            cancelling = false
             if (stepFunc) stepFunc(-dir)
             else backend.stepDay(-dir)
+            cancelling = false
         }
         reset()
+        if (!cancelled && !busy)
+            turnFinished()
     }
 
     // Stops a running turn at one moment; used by screenshot tests.

@@ -1346,6 +1346,198 @@ private slots:
         }
     }
 
+    void monthIntroOpensWhenTransitioningToFirstOfMonth()
+    {
+        QTemporaryDir dir;
+        Backend backend(dir.path());
+        const QString year = backend.coverYear();
+        backend.openNotebook();
+        backend.setDate(year + "-01-31");
+
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->setProperty("monthIntroEnabled", true);
+        window->setProperty("pageTurnEnabled", false);
+        window->setProperty("sidebarOpen", false);
+        window->resize(1200, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        std::function<QQuickItem *(QQuickItem *, const QString &)> findItem;
+        findItem = [&findItem](QQuickItem *root, const QString &name) -> QQuickItem * {
+            if (!root) return nullptr;
+            if (root->objectName() == name) return root;
+            for (QQuickItem *c : root->childItems())
+                if (auto *hit = findItem(c, name))
+                    return hit;
+            return nullptr;
+        };
+
+        QQuickItem *intro = findItem(window->contentItem(), "monthIntro");
+        QVERIFY(intro);
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Turning forward from Jan 31 -> Feb 1 opens February's month intro.
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.date(), year + "-02-01");
+        QCOMPARE(intro->property("shown").toBool(), true);
+        QCOMPARE(intro->property("month").toInt(), 1);
+
+        // Pressing forward while the month intro is open enters Feb 1 instead of skipping to Feb 2.
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.date(), year + "-02-01");
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Stepping into Feb 2 keeps the intro closed; stepping back to Feb 1 does not reopen it.
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.date(), year + "-02-02");
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, -1));
+        QCOMPARE(backend.date(), year + "-02-01");
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Stepping forward from Feb's last day -> Mar 1 opens March's intro even across months.
+        const QDate febLast(year.toInt(), 2, backend.daysInYearMonth(year.toInt(), 2));
+        backend.setDate(febLast.toString(Qt::ISODate));
+        QCOMPARE(intro->property("shown").toBool(), false);
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.date(), year + "-03-01");
+        QCOMPARE(intro->property("shown").toBool(), true);
+        QCOMPARE(intro->property("month").toInt(), 2);
+
+        // Stepping backward while the intro is open dismisses it and returns to Feb's last day.
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, -1));
+        QCOMPARE(backend.date(), febLast.toString(Qt::ISODate));
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Turning forward from Habit Tracker into Jan 1 opens January's intro.
+        backend.setDate(year + "-01-01");
+        QCOMPARE(intro->property("shown").toBool(), true);
+        QCOMPARE(intro->property("month").toInt(), 0);
+        QMetaObject::invokeMethod(intro, "hide");
+        backend.openFrontSection("habits", 0);
+        QCOMPARE(intro->property("shown").toBool(), false);
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.frontSection(), QString());
+        QCOMPARE(backend.date(), year + "-01-01");
+        QCOMPARE(intro->property("shown").toBool(), true);
+        QCOMPARE(intro->property("month").toInt(), 0);
+
+        // Jumping from Cover to a non-1st date while saved date was Jan 1 must not show Jan's intro.
+        backend.showCover();
+        QCOMPARE(intro->property("shown").toBool(), false);
+        backend.setDate(year + "-03-15");
+        QCOMPARE(backend.coverMode(), false);
+        QCOMPARE(backend.date(), year + "-03-15");
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Opening Yearly Log from Cover while date is Jan 1 must not flash Jan's intro.
+        backend.setDate(year + "-01-01");
+        QMetaObject::invokeMethod(intro, "hide");
+        backend.showCover();
+        backend.openFrontSection("yearly", 0);
+        QCOMPARE(backend.frontSection(), QString("yearly"));
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        // Turning the setting off prevents auto-opening on the 1st.
+        window->setProperty("monthIntroEnabled", false);
+        backend.setDate(year + "-04-30");
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.date(), year + "-05-01");
+        QCOMPARE(intro->property("shown").toBool(), false);
+        window->setProperty("monthIntroEnabled", true);
+    }
+
+    void futureYearPlannerThroughFrontSectionsDoesNotJumpBackToCover()
+    {
+        QTemporaryDir dir;
+        const QString futureYear = QString::number(QDate::currentDate().year() + 1);
+        {
+            Backend setup(dir.path());
+            setup.setCoverField("year", futureYear);
+            setup.openFrontSection("yearly", 0);
+        }
+
+        // Reopen fresh: cover year is next year while today is still this year.
+        Backend backend(dir.path());
+        QVERIFY(backend.coverMode());
+        QCOMPARE(backend.coverYear(), futureYear);
+        QCOMPARE(backend.date(), futureYear + "-01-01");
+
+        Theme theme(dir.path());
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->setProperty("monthIntroEnabled", true);
+        window->setProperty("pageTurnEnabled", false);
+        window->setProperty("sidebarOpen", false);
+        window->resize(1200, 800);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        std::function<QQuickItem *(QQuickItem *, const QString &)> findItem;
+        findItem = [&findItem](QQuickItem *root, const QString &name) -> QQuickItem * {
+            if (!root) return nullptr;
+            if (root->objectName() == name) return root;
+            for (QQuickItem *c : root->childItems())
+                if (auto *hit = findItem(c, name))
+                    return hit;
+            return nullptr;
+        };
+
+        QQuickItem *intro = findItem(window->contentItem(), "monthIntro");
+        QVERIFY(intro);
+
+        // Cover -> Yearly Log (spread 0 -> spread 1) -> Habit Tracker -> Daily Pages (Jan 1).
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.coverMode(), false);
+        QCOMPARE(backend.frontSection(), QString("yearly"));
+        QCOMPARE(backend.yearlySpread(), 0);
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.frontSection(), QString("yearly"));
+        QCOMPARE(backend.yearlySpread(), 1);
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.frontSection(), QString("habits"));
+        QCOMPARE(intro->property("shown").toBool(), false);
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.coverMode(), false);
+        QCOMPARE(backend.frontSection(), QString());
+        QCOMPARE(backend.date(), futureYear + "-01-01");
+        QCOMPARE(intro->property("shown").toBool(), true);
+        QCOMPARE(intro->property("month").toInt(), 0);
+
+        // Dismiss Jan intro -> enters Jan 1 -> next turn goes to Jan 2 (never back to cover!).
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(intro->property("shown").toBool(), false);
+        QCOMPARE(backend.date(), futureYear + "-01-01");
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.coverMode(), false);
+        QCOMPARE(backend.date(), futureYear + "-01-02");
+
+        QMetaObject::invokeMethod(window, "turnDay", Q_ARG(QVariant, 1));
+        QCOMPARE(backend.coverMode(), false);
+        QCOMPARE(backend.date(), futureYear + "-01-03");
+    }
+
 private:
     static void write(const QString &path, const QByteArray &contents)
     {

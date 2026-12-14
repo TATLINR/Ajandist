@@ -7,6 +7,7 @@ import QtQuick.Layouts
 // Any click outside, Enter or Esc returns to the day.
 Item {
     id: intro
+    objectName: "monthIntro"
     visible: opacity > 0
     opacity: shown ? 1 : 0
     focus: shown
@@ -27,6 +28,7 @@ Item {
     Keys.onEscapePressed: hide()
     Keys.onReturnPressed: hide()
     Keys.onEnterPressed: hide()
+    Keys.onSpacePressed: hide()
 
     Rectangle {
         anchors.fill: parent

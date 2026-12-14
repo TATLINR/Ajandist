@@ -248,6 +248,9 @@ Item {
         // Grab the page edge and pull: the page follows the hand. A plain
         // click still turns it.
         property real pressX: 0
+        property real lastX: 0
+        property real lastTime: 0
+        property real velocity: 0
         property bool pulling: false
         property bool pulled_: false
         width: 30
@@ -266,12 +269,22 @@ Item {
         }
         onPressed: function(mouse) {
             pressX = mouse.x
+            lastX = mouse.x
+            lastTime = Date.now()
+            velocity = 0
             pulling = false
             pulled_ = false
         }
         onPositionChanged: function(mouse) {
             if (!pressed)
                 return
+            const now = Date.now()
+            const dt = Math.max(1, now - lastTime)
+            const stepAlong = delta > 0 ? lastX - mouse.x : mouse.x - lastX
+            if (dt < 120)
+                velocity = stepAlong / dt
+            lastX = mouse.x
+            lastTime = now
             if (!pulling && pulled(mouse.x) * sheet.width > 10 && win.pageTurnEnabled)
                 pulling = pulled_ = win.startPull(delta)
             if (pulling)
@@ -279,8 +292,10 @@ Item {
         }
         onReleased: function(mouse) {
             if (pulling) {
-                // Let go past a third of the way, or with a flick, and it turns.
-                win.releasePull(pulled(mouse.x) > 0.3)
+                // Let go past a third of the way, or with a quick flick, and it turns.
+                const dist = pulled(mouse.x)
+                const flick = (Date.now() - lastTime < 120) && velocity > 0.35 && dist > 0.06
+                win.releasePull(dist > 0.28 || flick)
                 pulling = false
             }
         }

@@ -1,4 +1,11 @@
-QT += core gui quick quickcontrols2 testlib dbus multimedia core-private
+QT += core gui quick quickcontrols2 testlib multimedia core-private
+unix:!macx {
+    QT += dbus
+    DEFINES += AJANDIST_HAS_DBUS
+}
+win32 {
+    DEFINES += _USE_MATH_DEFINES
+}
 CONFIG += c++17 testcase
 TARGET = ajanda_tests
 TEMPLATE = app

@@ -1,4 +1,18 @@
-QT += core gui qml quick quickcontrols2 dbus multimedia core-private
+QT += core gui qml quick quickcontrols2 multimedia core-private
+
+unix:!macx {
+    QT += dbus
+    DEFINES += AJANDIST_HAS_DBUS
+}
+
+win32 {
+    RC_ICONS = packaging/windows/ajandist.ico
+    DEFINES += _USE_MATH_DEFINES
+}
+
+!isEmpty(APP_VERSION) {
+    DEFINES += AJANDIST_VERSION=\\\"$$APP_VERSION\\\"
+}
 
 CONFIG += c++17 release
 TARGET = ajandist

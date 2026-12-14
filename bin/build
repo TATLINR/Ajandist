@@ -5,7 +5,11 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 mkdir -p "$ROOT/build"
 cd "$ROOT/build"
 
-qmake6 "$ROOT/ajandist.pro"
+if [ -n "${APP_VERSION:-}" ]; then
+  qmake6 "$ROOT/ajandist.pro" "APP_VERSION=$APP_VERSION"
+else
+  qmake6 "$ROOT/ajandist.pro"
+fi
 make -j"$(nproc)"
 
 echo "Built $ROOT/build/ajandist"

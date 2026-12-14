@@ -1,0 +1,270 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Prepare Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Resolve version and tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${{ github.ref_name }}"
+          fi
+          VERSION="${RAW#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$'; then
+            echo "Invalid version: $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing Ajandist $VERSION (tag v$VERSION)"
+
+  build-windows:
+    name: Windows Setup (.exe)
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtmultimedia qtimageformats'
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build Ajandist
+        shell: cmd
+        run: |
+          mkdir build
+          cd build
+          qmake ..\ajandist.pro "APP_VERSION=${{ needs.prepare.outputs.version }}"
+          nmake
+
+      - name: Stage runtime and deploy Qt
+        shell: pwsh
+        run: |
+          $stage = "dist\windows"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          $exe = if (Test-Path "build\release\ajandist.exe") { "build\release\ajandist.exe" } else { "build\ajandist.exe" }
+          Copy-Item $exe "$stage\ajandist.exe"
+          Copy-Item "LICENSE" "$stage\LICENSE.txt"
+          New-Item -ItemType Directory -Force -Path "$stage\licenses" | Out-Null
+          Copy-Item "src\fonts\OFL-*.txt" "$stage\licenses\"
+
+          windeployqt --release --qmldir src --no-translations "$stage\ajandist.exe"
+
+          if ($env:VCToolsRedistDir) {
+            $crtDir = Get-ChildItem -Path "$env:VCToolsRedistDir\x64" -Directory -Filter "Microsoft.VC*.CRT" | Select-Object -First 1
+            if ($crtDir) {
+              Copy-Item "$($crtDir.FullName)\*.dll" $stage -Force
+            }
+          }
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $version = "${{ needs.prepare.outputs.version }}"
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc `
+            "/DMyAppVersion=$version" `
+            "/DSourceDir=..\..\dist\windows" `
+            "/DOutputDir=..\..\dist" `
+            "/DOutputBaseFilename=Ajandist-$version-windows-x64-setup" `
+            "packaging\windows\ajandist.iss"
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/Ajandist-${{ needs.prepare.outputs.version }}-windows-x64-setup.exe
+          if-no-files-found: error
+
+  build-deb:
+    name: Debian / Ubuntu (.deb)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            dpkg-dev \
+            libgl1-mesa-dev \
+            qt6-base-dev \
+            qt6-base-private-dev \
+            qt6-declarative-dev \
+            qt6-multimedia-dev \
+            libqt6svg6-dev \
+            qt6-image-formats-plugins \
+            qml6-module-qtcore \
+            qml6-module-qtquick \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-dialogs \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-shapes \
+            qml6-module-qtquick-window \
+            qml6-module-qtquick-templates
+
+      - name: Build & test
+        env:
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          ./bin/build
+          ./bin/test
+
+      - name: Package .deb
+        run: ./packaging/deb/build-deb.sh "${{ needs.prepare.outputs.version }}" dist amd64
+
+      - name: Upload .deb package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-deb
+          path: dist/Ajandist-${{ needs.prepare.outputs.version }}-amd64.deb
+          if-no-files-found: error
+
+  build-rpm:
+    name: Fedora / RHEL (.rpm)
+    needs: prepare
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:41
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 and RPM build tools
+        run: |
+          dnf install -y \
+            rpm-build \
+            gcc-c++ \
+            make \
+            qt6-qtbase-devel \
+            qt6-qtbase-private-devel \
+            qt6-qtdeclarative-devel \
+            qt6-qtmultimedia-devel \
+            qt6-qtsvg-devel
+
+      - name: Build .rpm
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          RPM_VER="${VERSION//-/.}"
+          mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS} dist
+          rpmbuild -bb \
+            --define "_topdir $(pwd)/rpmbuild" \
+            --define "_srcroot $(pwd)" \
+            --define "_version ${RPM_VER}" \
+            packaging/rpm/ajandist.spec
+          RPM_FILE="$(find rpmbuild/RPMS -name '*.rpm' | head -n 1)"
+          cp "$RPM_FILE" "dist/Ajandist-${VERSION}-x86_64.rpm"
+
+      - name: Upload .rpm package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-rpm
+          path: dist/Ajandist-${{ needs.prepare.outputs.version }}-x86_64.rpm
+          if-no-files-found: error
+
+  build-arch:
+    name: Arch Linux (.pkg.tar.zst)
+    needs: prepare
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+      options: --user root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 dependencies
+        run: |
+          pacman -Syu --noconfirm \
+            qt6-base \
+            qt6-declarative \
+            qt6-multimedia \
+            qt6-svg \
+            qt6-wayland \
+            xdg-desktop-portal
+
+      - name: Build .pkg.tar.zst
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          ARCH_VER="${VERSION//-/.}"
+          useradd -m builder
+          rm -rf /tmp/arch-src
+          cp -a . /tmp/arch-src
+          sed -i "s/^pkgver=.*/pkgver=${ARCH_VER}/" /tmp/arch-src/pkgbuild/PKGBUILD
+          printf "\noptions=('!debug')\n" >> /tmp/arch-src/pkgbuild/PKGBUILD
+          chown -R builder:builder /tmp/arch-src
+          su - builder -c "cd /tmp/arch-src/pkgbuild && APP_VERSION='${VERSION}' makepkg -f --noconfirm --nodeps"
+          mkdir -p dist
+          PKG_FILE="$(find /tmp/arch-src/pkgbuild -maxdepth 1 -name 'ajandist-*.pkg.tar.zst' ! -name '*-debug-*' | head -n 1)"
+          cp "$PKG_FILE" "dist/Ajandist-${VERSION}-x86_64.pkg.tar.zst"
+
+      - name: Upload .pkg.tar.zst package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-arch
+          path: dist/Ajandist-${{ needs.prepare.outputs.version }}-x86_64.pkg.tar.zst
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, build-windows, build-deb, build-rpm, build-arch]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd release-assets
+          sha256sum Ajandist-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Ajandist ${{ needs.prepare.outputs.version }}
+          generate_release_notes: true
+          files: |
+            release-assets/Ajandist-*
+            release-assets/SHA256SUMS.txt

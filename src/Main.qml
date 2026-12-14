@@ -58,14 +58,17 @@ ApplicationWindow {
         location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/ui.ini"
         property alias darkPage: win.darkPage
         property alias sidebarOpen: win.sidebarOpen
-        property alias monthPagesOptIn: win.monthIntroEnabled
+        property alias monthIntroOnFirst: win.monthIntroEnabled
         property alias pageTurnEnabled: win.pageTurnEnabled
         property bool sound: true
     }
 
     property bool darkPage: false
     property bool sidebarOpen: true
-    property bool monthIntroEnabled: false
+    property bool monthIntroEnabled: true
+    property bool pendingMonthIntro: false
+    property bool suppressMonthIntro: false
+    property bool enteredDailyFromHabits: false
     property bool pageTurnEnabled: true
     readonly property bool turning: pageTurn.busy
     readonly property bool inFrontSection: !backend.coverMode && backend.frontSection !== ""
@@ -76,7 +79,7 @@ ApplicationWindow {
 
     // Turning by hand from a page edge works on daily AND front-matter pages.
     function startPull(delta) {
-        if (!pageTurnEnabled || backend.coverMode)
+        if (!pageTurnEnabled || backend.coverMode || monthIntro.shown)
             return false
         return pageTurn.beginDrag(delta)
     }
@@ -166,22 +169,35 @@ ApplicationWindow {
                 return true
             }
             win.trackerSingleSlot = 0
+            win.enteredDailyFromHabits = !pageTurn.cancelling
+            win.suppressMonthIntro = pageTurn.cancelling
             backend.openNotebook()
+            win.suppressMonthIntro = false
             return true
         }
-        if (delta < 0 && backend.date === backend.coverYear + "-01-01") {
+        if (delta < 0 && (backend.date === backend.coverYear + "-01-01"
+                          || (pageTurn.cancelling && win.enteredDailyFromHabits))) {
+            win.enteredDailyFromHabits = false
             win.trackerSingleSlot = win.spread ? 0 : 1
             backend.openFrontSection("habits", maxHabitSpread())
             return true
         }
+        win.enteredDailyFromHabits = false
         const before = backend.date
+        win.suppressMonthIntro = (delta < 0) || pageTurn.cancelling
         backend.stepDay(delta)
+        win.suppressMonthIntro = false
         return backend.date !== before
     }
 
     // One page/day forward or back, always turned with the 3D PageTurn curl
     // across Yearly Log (Jan–Jun / Jul–Dec), Habit Tracker, and Daily Pages.
     function turnDay(delta) {
+        if (monthIntro.shown) {
+            monthIntro.hide()
+            if (delta > 0)
+                return
+        }
         if (backend.coverMode) {
             if (delta > 0) {
                 if (pageTurnEnabled)
@@ -255,30 +271,30 @@ ApplicationWindow {
 
     // Every month opens with its own colour, theme and a line to carry along.
     readonly property var months: [
-        { color: "#5b84b1", theme: qsTr("Fresh starts"),
-          quote: qsTr("A new page does not ask what you did last year. It only asks what you will write today.") },
-        { color: "#c06c84", theme: qsTr("Kindness"),
-          quote: qsTr("Be as gentle with yourself as you are with the people you love.") },
+        { color: "#5b84b1", theme: qsTr("Beginning"),
+          quote: qsTr("Waiting for the perfect moment takes a lifetime. Open the page and write the first line; the road draws itself as you walk.") },
+        { color: "#c06c84", theme: qsTr("Warmth"),
+          quote: qsTr("Being harsh with yourself never makes you taller. Even in the depth of winter, what keeps you going is your own warmth.") },
         { color: "#5f9e6e", theme: qsTr("Awakening"),
-          quote: qsTr("Small steps taken every day quietly become a road.") },
-        { color: "#c98bb0", theme: qsTr("Growth"),
-          quote: qsTr("Roots grow in the dark first. Trust the slow work.") },
-        { color: "#7fae4f", theme: qsTr("Energy"),
-          quote: qsTr("Begin with what is in your hands today. Energy grows once you move.") },
-        { color: "#d9a23f", theme: qsTr("Light"),
-          quote: qsTr("Long days are for big plans and slow evenings.") },
+          quote: qsTr("Ice never melts overnight, yet spring always arrives. The quiet step you take today is the first sign of a new season.") },
+        { color: "#c98bb0", theme: qsTr("Patience"),
+          quote: qsTr("No quiet effort beneath the soil is ever wasted. Those who stay through the unseen days are the ones present when it blooms.") },
+        { color: "#7fae4f", theme: qsTr("Momentum"),
+          quote: qsTr("Inspiration rarely meets those who wait; it finds those already in motion. Start somewhere today and the wind will catch up.") },
+        { color: "#d9a23f", theme: qsTr("Horizon"),
+          quote: qsTr("The days have grown long, leaving more light for what matters. Set aside small doubts and chase what truly wakes you up.") },
         { color: "#d9774a", theme: qsTr("Courage"),
-          quote: qsTr("Courage is taking one more step while you are still unsure.") },
-        { color: "#c48f3b", theme: qsTr("Rest"),
-          quote: qsTr("Rest is not a reward for finishing. It is part of the work.") },
-        { color: "#9a7550", theme: qsTr("Focus"),
-          quote: qsTr("Do fewer things, and do them with your whole heart.") },
-        { color: "#b8643c", theme: qsTr("Change"),
-          quote: qsTr("Leaves fall so new ones have room. Let go of what weighs on you.") },
-        { color: "#7e6a9f", theme: qsTr("Gratitude"),
-          quote: qsTr("Write down three good things today. Tomorrow you will look for more.") },
-        { color: "#4f8090", theme: qsTr("Celebration"),
-          quote: qsTr("Look back at how far you came before you look ahead.") }
+          quote: qsTr("If you wait for fear to vanish, you will never leave the shore. Courage is not the absence of fear, but holding the helm while your hands still shake.") },
+        { color: "#c48f3b", theme: qsTr("Breath"),
+          quote: qsTr("Pausing to breathe is never falling behind. No destination reached by burning yourself out is worth more than a road walked in peace.") },
+        { color: "#9a7550", theme: qsTr("Clarity"),
+          quote: qsTr("Do not arrive late to your own life trying to keep up with everything. Clear away the noise, and what truly matters begins to speak.") },
+        { color: "#b8643c", theme: qsTr("Renewal"),
+          quote: qsTr("Some endings are not losses, only room being made. Just as the season releases its dry leaves, let go of the stories you have outgrown.") },
+        { color: "#7e6a9f", theme: qsTr("Depth"),
+          quote: qsTr("The quietest days are when you hear yourself most clearly. Instead of counting what is missing, look closely at what you have built.") },
+        { color: "#4f8090", theme: qsTr("Reflection"),
+          quote: qsTr("Not everything went as planned, yet here you are — wiser and still standing. Close this year not with judgment, but with gratitude for yourself.") }
     ]
     readonly property int monthIndex: Number(backend.date.split("-")[1]) - 1
     readonly property var monthTheme: months[Math.max(0, monthIndex)]
@@ -342,7 +358,6 @@ ApplicationWindow {
     property int colorSelStart: -1
     property int colorSelEnd: -1
     property string colorSelText: ""
-    property var shownMonths: ({})
 
     // Remembers the selection even if pressing the toolbar button collapses
     // it. getText() later proves the stored range still holds those letters.
@@ -460,22 +475,26 @@ ApplicationWindow {
         monthIntro.show(win.monthIndex)
     }
 
-    function markMonthSeen() {
-        const key = backend.notebookId + ":" + backend.date.substring(0, 7)
-        const next = Object.assign({}, shownMonths)
-        next[key] = true
-        shownMonths = next
+    function isFirstOfMonth(iso) {
+        return iso.length >= 10 && iso.substring(8, 10) === "01"
     }
 
     function maybeShowMonthIntro() {
-        if (backend.coverMode || !monthIntroEnabled)
+        if (suppressMonthIntro || backend.coverMode || backend.frontSection !== "" || !monthIntroEnabled) {
+            pendingMonthIntro = false
+            monthIntro.hide()
             return
-        const key = backend.notebookId + ":" + backend.date.substring(0, 7)
-        if (shownMonths[key])
+        }
+        if (!isFirstOfMonth(backend.date)) {
+            pendingMonthIntro = false
+            monthIntro.hide()
             return
-        const next = Object.assign({}, shownMonths)
-        next[key] = true
-        shownMonths = next
+        }
+        if (pageTurn.busy) {
+            pendingMonthIntro = true
+            return
+        }
+        pendingMonthIntro = false
         showMonthIntro()
     }
 
@@ -546,9 +565,11 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.redo() }
     Shortcut {
         sequence: "Escape"
-        enabled: win.stickerGlyph !== "" || win.placeTextMode || win.drawMode || win.typing || win.selectedKind !== ""
+        enabled: monthIntro.shown || win.stickerGlyph !== "" || win.placeTextMode || win.drawMode || win.typing || win.selectedKind !== ""
         onActivated: {
-            if (!win.typing && win.selectedKind !== "") {
+            if (monthIntro.shown) {
+                monthIntro.hide()
+            } else if (!win.typing && win.selectedKind !== "") {
                 win.clearSelection()
             } else if (win.stickerGlyph !== "" || win.placeTextMode || win.drawMode) {
                 win.stickerGlyph = ""
@@ -861,6 +882,14 @@ ApplicationWindow {
                             rightPage: rightSheet
                             spread: win.spread
                             stepFunc: win.stepBook
+                            onTurnFinished: {
+                                if (win.pendingMonthIntro) {
+                                    win.pendingMonthIntro = false
+                                    if (!backend.coverMode && backend.frontSection === ""
+                                        && win.monthIntroEnabled && win.isFirstOfMonth(backend.date))
+                                        win.showMonthIntro()
+                                }
+                            }
                         }
 
                         // The coil holds both halves of the open book, or
@@ -972,10 +1001,18 @@ ApplicationWindow {
                     win.stickerGlyph = ""
                     win.placeTextMode = false
                     win.clearNoteSelection()
+                    win.pendingMonthIntro = false
+                    monthIntro.hide()
                 } else {
-                    // Opening the planner goes straight to the day; the month
-                    // you open into counts as already seen.
-                    win.markMonthSeen()
+                    win.maybeShowMonthIntro()
+                }
+            }
+            function onFrontSectionChanged() {
+                if (backend.frontSection !== "") {
+                    win.pendingMonthIntro = false
+                    monthIntro.hide()
+                } else {
+                    win.maybeShowMonthIntro()
                 }
             }
             function onDateChanged() { win.maybeShowMonthIntro() }

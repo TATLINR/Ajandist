@@ -59,9 +59,13 @@ int main(int argc, char *argv[]) {
     if (headless)
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
+#ifndef AJANDIST_VERSION
+#define AJANDIST_VERSION "0.1.0"
+#endif
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("ajandist");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(QStringLiteral(AJANDIST_VERSION));
 
     // Matches the window to ajandist.desktop, so the compositor (Wayland
     // app_id) and the launcher pick up the installed icon.

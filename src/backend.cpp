@@ -3,8 +3,10 @@
 #include "stickersheet.h"
 
 #include <QAbstractTextDocumentLayout>
+#ifdef AJANDIST_HAS_DBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
+#endif
 #include <QColor>
 #include <QDateTime>
 #include <QDir>
@@ -167,6 +169,8 @@ Backend::Backend(const QString &dataDirectory, QObject *parent)
     m_dataDirectory = notebookDirectory(m_notebookId);
     QDir().mkpath(m_dataDirectory);
     load();
+    if (m_date < coverYearStart() || m_date > coverYearEnd())
+        m_date = coverYearStart();
     loadPage();
 
     // Typing saves after a pause, so a keystroke does not rewrite the file.
@@ -238,26 +242,29 @@ void Backend::setDate(const QString &isoDate) {
     }
     if (date > coverYearEnd())
         date = coverYearEnd();
+    const bool changed = date != m_date;
     const bool wasCover = m_coverMode;
     const bool wasFront = !m_frontSection.isEmpty();
+    if (!changed && !wasCover && !wasFront)
+        return;
+    if (changed) {
+        savePage();
+        m_date = date;
+        loadPage();
+    }
     if (wasCover) {
         m_coverMode = false;
         lockCoverYear();
-        emit coverModeChanged();
     }
-    if (wasFront) {
+    if (wasFront)
         m_frontSection.clear();
+    if (wasCover)
+        emit coverModeChanged();
+    if (wasFront)
         emit frontSectionChanged();
-    }
-    const bool changed = date != m_date;
-    if (!changed && !wasCover && !wasFront)
-        return;
-    savePage();
-    m_date = date;
-    loadPage();
-    emit dateChanged();
-    if (changed || wasCover || wasFront)
-        playPageSound();
+    if (changed)
+        emit dateChanged();
+    playPageSound();
 }
 
 void Backend::stepDay(int delta) {
@@ -309,25 +316,26 @@ void Backend::lockCoverYear() {
 
 void Backend::openNotebook() {
     const bool hadFront = !m_frontSection.isEmpty();
-    if (hadFront) {
-        m_frontSection.clear();
-        emit frontSectionChanged();
-    }
-    if (!m_coverMode) {
-        if (hadFront)
-            playPageSound();
-        return;
-    }
-    m_coverMode = false;
-    lockCoverYear();
-    // If the saved page belongs to another year, start at the chosen year.
-    if (m_date < coverYearStart() || m_date > coverYearEnd()) {
+    const bool wasCover = m_coverMode;
+    const bool dateClamped = (m_date < coverYearStart() || m_date > coverYearEnd());
+    if (dateClamped) {
         m_date = coverYearStart();
         loadPage();
-        emit dateChanged();
     }
-    emit coverModeChanged();
-    playPageSound();
+    if (hadFront)
+        m_frontSection.clear();
+    if (wasCover) {
+        m_coverMode = false;
+        lockCoverYear();
+    }
+    if (dateClamped)
+        emit dateChanged();
+    if (hadFront)
+        emit frontSectionChanged();
+    if (wasCover)
+        emit coverModeChanged();
+    if (hadFront || wasCover)
+        playPageSound();
 }
 
 void Backend::setCoverField(const QString &field, const QString &value) {
@@ -1745,6 +1753,7 @@ void Backend::say(const QString &text) {
 }
 
 void Backend::notify(const QString &title) {
+#ifdef AJANDIST_HAS_DBUS
     if (!QDBusConnection::sessionBus().isConnected())
         return;
     QDBusMessage message = QDBusMessage::createMethodCall(
@@ -1753,6 +1762,9 @@ void Backend::notify(const QString &title) {
     message << QString("ajandist") << quint32(0) << QString("ajandist")
             << tr("Reminder") << title << QStringList() << QVariantMap() << qint32(-1);
     QDBusConnection::sessionBus().call(message, QDBus::NoBlock);
+#else
+    Q_UNUSED(title);
+#endif
 }
 
 void Backend::checkReminders() {
@@ -2026,14 +2038,16 @@ void Backend::setFrontSection(const QString &section) {
     const QString clean = (section == "habits" || section == "yearly") ? section : QString();
     if (clean == m_frontSection)
         return;
-    if (!clean.isEmpty() && m_coverMode) {
+    const bool wasCover = m_coverMode;
+    if (!clean.isEmpty() && wasCover) {
         m_coverMode = false;
         lockCoverYear();
-        emit coverModeChanged();
     } else if (!clean.isEmpty()) {
         savePage();
     }
     m_frontSection = clean;
+    if (!clean.isEmpty() && wasCover)
+        emit coverModeChanged();
     emit frontSectionChanged();
     playPageSound();
 }
@@ -2053,11 +2067,12 @@ void Backend::openFrontSection(const QString &section, int spreadIndex) {
     if (!clean.isEmpty() && wasCover) {
         m_coverMode = false;
         lockCoverYear();
-        emit coverModeChanged();
     } else if (!clean.isEmpty()) {
         savePage();
     }
     m_frontSection = clean;
+    if (!clean.isEmpty() && wasCover)
+        emit coverModeChanged();
     if (sectionChanged)
         emit frontSectionChanged();
     emit trackersChanged();
