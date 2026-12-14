@@ -113,15 +113,17 @@ jobs:
   build-deb:
     name: Debian / Ubuntu (.deb)
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Qt6 dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y \
             build-essential \
             dpkg-dev \
             libgl1-mesa-dev \
@@ -129,7 +131,7 @@ jobs:
             qt6-base-private-dev \
             qt6-declarative-dev \
             qt6-multimedia-dev \
-            libqt6svg6-dev \
+            qt6-svg-dev \
             qt6-image-formats-plugins \
             qml6-module-qtcore \
             qml6-module-qtqml-models \
