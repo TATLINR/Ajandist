@@ -126,6 +126,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y \
             build-essential \
             dpkg-dev \
+            fonts-dejavu-core \
             libgl1-mesa-dev \
             qt6-base-dev \
             qt6-base-private-dev \

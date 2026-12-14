@@ -733,14 +733,19 @@ private slots:
         QVERIFY(qdoc && qdoc->textDocument());
 
         // Wait for the obstacle layout to kick in on the visible noteEdit.
-        QTRY_VERIFY(qdoc->textDocument()->begin().layout()
-                    && qdoc->textDocument()->begin().layout()->lineCount() >= 8);
-        QTextLayout *tl = qdoc->textDocument()->begin().layout();
-        const double firstW = tl->lineAt(0).width();
-        const double lastW = tl->lineAt(tl->lineCount() - 1).width();
-        QVERIFY2(lastW > firstW + 100.0,
-                 qPrintable(QString("firstW=%1 lastW=%2 editW=%3")
-                                .arg(firstW).arg(lastW).arg(noteEdit->width())));
+        auto firstLineW = [&]() -> double {
+            QTextLayout *tl = qdoc->textDocument()->begin().layout();
+            return (tl && tl->lineCount() >= 2) ? tl->lineAt(0).width() : 0.0;
+        };
+        auto lastLineW = [&]() -> double {
+            QTextLayout *tl = qdoc->textDocument()->begin().layout();
+            return (tl && tl->lineCount() >= 2) ? tl->lineAt(tl->lineCount() - 1).width() : 0.0;
+        };
+        QTRY_VERIFY2(qdoc->textDocument()->begin().layout()
+                         && qdoc->textDocument()->begin().layout()->lineCount() >= 8
+                         && lastLineW() > firstLineW() + 100.0,
+                     qPrintable(QString("firstW=%1 lastW=%2 editW=%3")
+                                    .arg(firstLineW()).arg(lastLineW()).arg(noteEdit->width())));
     }
 
     void stickersAndNoteCardsSwitchFrontAndDeleteInUi()
