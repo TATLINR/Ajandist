@@ -1,4 +1,4 @@
-QT += core gui qml quick quickcontrols2 multimedia core-private
+QT += core gui qml quick quickcontrols2 multimedia core-private gui-private
 
 unix:!macx {
     QT += dbus

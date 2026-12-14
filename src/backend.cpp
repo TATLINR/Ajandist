@@ -30,8 +30,13 @@
 #include <QUuid>
 #include <cmath>
 #include <memory>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
 #include <QtCore/private/qzipreader_p.h>
 #include <QtCore/private/qzipwriter_p.h>
+#else
+#include <QtGui/private/qzipreader_p.h>
+#include <QtGui/private/qzipwriter_p.h>
+#endif
 
 namespace {
 QString normalizeSlotTime(const QString &raw) {

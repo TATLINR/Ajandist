@@ -1,4 +1,4 @@
-QT += core gui quick quickcontrols2 testlib multimedia core-private
+QT += core gui quick quickcontrols2 testlib multimedia core-private gui-private
 unix:!macx {
     QT += dbus
     DEFINES += AJANDIST_HAS_DBUS
