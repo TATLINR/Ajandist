@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ajandist</title>
+  <meta name="description" content="Bordo bez ciltli, metal spiralli, 3B sayfa çevirmeli yerel masaüstü ajandası." />
+  <link rel="icon" type="image/png" href="assets/ajandist.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="shell nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/ajandist.png" alt="" width="24" height="24" />
+        <span>Ajandist</span>
+      </a>
+      <div class="nav-links">
+        <a href="#indir" data-i18n="nav.download">İndir</a>
+        <a href="https://github.com/TATLINR/Ajandist" target="_blank" rel="noopener">GitHub</a>
+        <button id="lang-toggle" class="lang-switch" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- CENTERED PRODUCT HERO + FULL-WIDTH PBR 3D NOTEBOOK -->
+    <section class="hero">
+      <div class="shell hero-head">
+        <h1 class="hero-h1" data-i18n="hero.title">Masaüstün için gerçek bir defter.</h1>
+        <p class="hero-sub" data-i18n="hero.sub">
+          Tarihlere göre ayrılan sayfalar, gömülü el yazısı stilleri, serbest çizim, vektör çıkartmalar ve düz JSON verisi.
+        </p>
+
+        <div class="hero-dl">
+          <a id="primary-download" class="dl-primary" href="https://github.com/TATLINR/Ajandist/releases/latest">
+            <span id="primary-download-label">Son Sürümü İndir</span>
+            <span class="dl-ver" id="hero-version">v0.1.0</span>
+          </a>
+          <div class="hero-alt-links">
+            <a href="#indir" data-i18n="hero.otherOs">Windows · Arch · Debian · Fedora</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Studio Stage: seamless matte desk, real PBR Three.js book with real app spreads -->
+      <div class="stage-wrap">
+        <canvas id="planner-canvas" aria-label="Etkileşimli 3B Ajandist defteri"></canvas>
+
+        <div class="stage-dock" role="toolbar" aria-label="3B Defter Görünümleri">
+          <button class="dock-item is-active" type="button" data-view="cover" data-i18n="dock.cover">Kapak</button>
+          <button class="dock-item" type="button" data-view="inner" data-i18n="dock.inner">İç Kapak</button>
+          <button class="dock-item" type="button" data-view="spread" data-i18n="dock.spread">Çift Sayfa</button>
+          <button class="dock-item" type="button" data-view="dark" data-i18n="dock.dark">Koyu Kâğıt</button>
+          <button class="dock-item" type="button" data-view="month" data-i18n="dock.month">Ay Sayfası</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PAPER WORKBENCH: Drag real Ajandist stickers & note card on warm cream paper -->
+    <section class="workbench-section">
+      <div class="shell">
+        <div class="wb-header">
+          <h2 data-i18n="wb.title">Sayfa senin masan.</h2>
+          <p data-i18n="wb.sub">Çıkartmaları ve not kartını tutup sayfada istediğin yere sürükle — tıpkı Ajandist’in içindeki gibi.</p>
+        </div>
+
+        <div class="paper-sheet" id="paper-sheet">
+          <div class="paper-spiral" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+
+          <div class="paper-grid">
+            <div class="paper-col-left">
+              <div class="paper-date">
+                <strong>14</strong>
+                <div>
+                  <span>Pazartesi</span>
+                  <small>Aralık 2026</small>
+                </div>
+              </div>
+
+              <div class="paper-slots">
+                <div class="slot"><em>09:00</em><span>Kahvaltı ve haftalık plan</span></div>
+                <div class="slot"><em>11:00</em><span>Tasarım revizyonu</span></div>
+                <div class="slot is-now"><em>14:00</em><span>Ajandist yeni sürüm testi</span></div>
+                <div class="slot"><em>17:30</em><span>Akşam yürüyüşü</span></div>
+                <div class="slot"><em>20:00</em><span>Kitap — 30 sayfa</span></div>
+              </div>
+            </div>
+
+            <div class="paper-col-right" id="paper-playground">
+              <div class="paper-notes-title">Notlar</div>
+              <p class="paper-handwriting" data-i18n="wb.hand">
+                Fotoğraf, çıkartma ya da not kartı eklediğinde sayfa canlı kalır.<br />
+                Yazı stilleri uygulamanın içinde gömülü gelir — internete gerek yok.
+              </p>
+
+              <!-- Draggable physical note card -->
+              <div class="drag-item drag-note" style="left: 52%; top: 44%;" data-rot="-2.5">
+                <span class="note-pin" aria-hidden="true"></span>
+                <p>Bitmeyen işler tek tıkla yarına aktarılır.</p>
+              </div>
+
+              <!-- Draggable real Ajandist vector SVG stickers -->
+              <img class="drag-item drag-sticker" src="assets/stickers/flowers-01.svg" alt="Çiçek çıkartması" style="left: 12%; top: 58%;" data-rot="-8" draggable="false" />
+              <img class="drag-item drag-sticker" src="assets/stickers/friends-01.svg" alt="Pofuduk çıkartması" style="left: 34%; top: 64%;" data-rot="5" draggable="false" />
+              <img class="drag-item drag-sticker" src="assets/stickers/flowers-07.svg" alt="Çiçek çıkartması" style="left: 74%; top: 14%;" data-rot="11" draggable="false" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REAL DATA, ZERO CLOUD: Compact native Qt6 + flat JSON + CLI -->
+    <section class="native-section">
+      <div class="shell native-grid">
+        <div class="native-copy">
+          <h2 data-i18n="native.title">Bulut yok. Hesap yok. Düz JSON.</h2>
+          <p data-i18n="native.body">
+            C++ ve Qt6 ile yerel derlenir; Electron yükü taşımaz. Bütün defterlerin, çizimlerin ve
+            hatırlatıcıların bilgisayarında düz JSON dosyaları olarak saklanır, tek tıkla
+            <code>.zip</code> olarak yedeklenir.
+          </p>
+          <ul class="native-facts">
+            <li data-i18n="native.f1">Omarchy temasını ve dilini canlı takip eder</li>
+            <li data-i18n="native.f2">Yıllık Log, Alışkanlık Takibi ve masaüstü bildirimleri</li>
+            <li data-i18n="native.f3">Komut satırından JSON dışa aktarım ve çıkartma kesimi</li>
+          </ul>
+        </div>
+
+        <pre class="json-preview" aria-label="Örnek JSON ve CLI"><code><span class="c">// ~/.local/share/ajandist/pages.json</span>
+{
+  <span class="k">"2026-12-14"</span>: {
+    <span class="k">"style"</span>: <span class="s">"book"</span>,
+    <span class="k">"type"</span>: <span class="s">"agenda"</span>,
+    <span class="k">"labels"</span>: [<span class="s">"Önemli"</span>, <span class="s">"İş"</span>],
+    <span class="k">"todos"</span>: [{ <span class="k">"text"</span>: <span class="s">"Sürümü yayınla"</span>, <span class="k">"done"</span>: <span class="b">true</span> }]
+  }
+}
+
+<span class="p">$</span> ajandist list --json
+<span class="p">$</span> ajandist export --json</code></pre>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD STRIP: Wired live to TATLINR/Ajandist releases/latest -->
+    <section id="indir" class="dl-section">
+      <div class="shell">
+        <div class="dl-top">
+          <div>
+            <h2 data-i18n="dl.title">İndir</h2>
+            <p class="dl-subline">
+              <span id="release-version-text">v0.1.0</span>
+              <span class="dot">·</span>
+              <span id="release-date-text">GitHub Releases (latest)</span>
+            </p>
+          </div>
+          <div class="dl-top-links">
+            <a id="sha-link" href="https://github.com/TATLINR/Ajandist/releases/latest" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+            <a id="all-releases-link" href="https://github.com/TATLINR/Ajandist/releases/latest" target="_blank" rel="noopener" data-i18n="dl.all">Tüm sürümler ↗</a>
+          </div>
+        </div>
+
+        <div class="dl-list">
+          <div class="dl-item" data-os="windows">
+            <div class="dl-os">
+              <strong>Windows</strong>
+              <span>Setup (.exe)</span>
+            </div>
+            <div class="dl-mid">
+              <span class="dl-fname" data-file-windows>Ajandist-windows-x64-setup.exe</span>
+              <span class="dl-hint" data-i18n="dl.winHint">64-bit kurulum, Qt6 çalışma zamanı dahil</span>
+            </div>
+            <div class="dl-right">
+              <span class="dl-size" data-size-windows>x64</span>
+              <a class="dl-action" data-link-windows href="https://github.com/TATLINR/Ajandist/releases/latest" data-i18n="dl.btn">İndir</a>
+            </div>
+          </div>
+
+          <div class="dl-item" data-os="arch">
+            <div class="dl-os">
+              <strong>Arch Linux</strong>
+              <span>Pacman (.pkg.tar.zst)</span>
+            </div>
+            <div class="dl-mid">
+              <span class="dl-fname" data-file-arch>Ajandist-x86_64.pkg.tar.zst</span>
+              <div class="dl-cmd">
+                <code data-cmd-arch>sudo pacman -U Ajandist-*.pkg.tar.zst</code>
+                <button class="copy-cmd" type="button" data-copy-target="arch" data-i18n="dl.copy">Kopyala</button>
+              </div>
+            </div>
+            <div class="dl-right">
+              <span class="dl-size" data-size-arch>x86_64</span>
+              <a class="dl-action" data-link-arch href="https://github.com/TATLINR/Ajandist/releases/latest" data-i18n="dl.btn">İndir</a>
+            </div>
+          </div>
+
+          <div class="dl-item" data-os="debian">
+            <div class="dl-os">
+              <strong>Debian / Ubuntu</strong>
+              <span>APT (.deb)</span>
+            </div>
+            <div class="dl-mid">
+              <span class="dl-fname" data-file-deb>Ajandist-amd64.deb</span>
+              <div class="dl-cmd">
+                <code data-cmd-deb>sudo apt install ./Ajandist-*.deb</code>
+                <button class="copy-cmd" type="button" data-copy-target="deb" data-i18n="dl.copy">Kopyala</button>
+              </div>
+            </div>
+            <div class="dl-right">
+              <span class="dl-size" data-size-deb>amd64</span>
+              <a class="dl-action" data-link-deb href="https://github.com/TATLINR/Ajandist/releases/latest" data-i18n="dl.btn">İndir</a>
+            </div>
+          </div>
+
+          <div class="dl-item" data-os="fedora">
+            <div class="dl-os">
+              <strong>Fedora / RHEL</strong>
+              <span>DNF (.rpm)</span>
+            </div>
+            <div class="dl-mid">
+              <span class="dl-fname" data-file-rpm>Ajandist-x86_64.rpm</span>
+              <div class="dl-cmd">
+                <code data-cmd-rpm>sudo dnf install ./Ajandist-*.rpm</code>
+                <button class="copy-cmd" type="button" data-copy-target="rpm" data-i18n="dl.copy">Kopyala</button>
+              </div>
+            </div>
+            <div class="dl-right">
+              <span class="dl-size" data-size-rpm>x86_64</span>
+              <a class="dl-action" data-link-rpm href="https://github.com/TATLINR/Ajandist/releases/latest" data-i18n="dl.btn">İndir</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="shell foot-inner">
+      <span>Ajandist · MIT License</span>
+      <div class="foot-links">
+        <a href="https://github.com/TATLINR/Ajandist" target="_blank" rel="noopener">Kaynak Kod</a>
+        <a href="https://github.com/TATLINR/Ajandist/releases/latest" target="_blank" rel="noopener">Releases</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
