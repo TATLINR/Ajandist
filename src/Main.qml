@@ -9,8 +9,8 @@ ApplicationWindow {
     id: win
     width: 1320
     height: 840
-    minimumWidth: 560
-    minimumHeight: 460
+    minimumWidth: 340
+    minimumHeight: 520
     visible: true
     title: "Ajandist"
     color: ui.bg
@@ -508,6 +508,8 @@ ApplicationWindow {
         }
     }
 
+    readonly property bool phone: width < 640
+    readonly property bool tablet: width >= 640 && width < 1000
     readonly property bool compact: width < 900
     readonly property bool sidebarShown: sidebarOpen && width >= 1000
     // A wide and tall enough book area opens two pages: schedule left, notes right.
@@ -559,7 +561,18 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Home"; context: Qt.ApplicationShortcut; onActivated: backend.showCover() }
     Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; onActivated: searchPanel.open() }
     Shortcut { sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; onActivated: reminderDrawer.open() }
-    Shortcut { sequence: "Ctrl+B"; context: Qt.ApplicationShortcut; onActivated: win.sidebarOpen = !win.sidebarOpen }
+    Shortcut {
+        sequence: "Ctrl+B"
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            if (win.width >= 1000)
+                win.sidebarOpen = !win.sidebarOpen
+            else if (sidebarDrawer.opened)
+                sidebarDrawer.close()
+            else
+                sidebarDrawer.open()
+        }
+    }
     Shortcut { sequence: "Ctrl+G"; context: Qt.ApplicationShortcut; onActivated: datePicker.openFor(backend.date) }
     Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.undo() }
     Shortcut { sequence: "Ctrl+Shift+Z"; context: Qt.ApplicationShortcut; enabled: win.drawMode && !backend.coverMode; onActivated: activeCanvas.redo() }
@@ -607,24 +620,33 @@ ApplicationWindow {
                 // ── Top bar ────────────────────────────────────────────
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 64
+                    Layout.preferredHeight: win.phone ? 52 : 64
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 14
-                        anchors.rightMargin: 14
-                        spacing: 4
+                        anchors.leftMargin: win.phone ? 8 : 14
+                        anchors.rightMargin: win.phone ? 8 : 14
+                        spacing: win.phone ? 2 : 4
 
                         IconButton {
+                            objectName: "sidebarToggle"
                             iconName: "sidebar"
-                            visible: win.width >= 1000
+                            checked: win.width < 1000 && sidebarDrawer.opened
                             tip: qsTr("Sidebar") + "  (Ctrl+B)"
-                            onClicked: win.sidebarOpen = !win.sidebarOpen
+                            onClicked: {
+                                if (win.width >= 1000)
+                                    win.sidebarOpen = !win.sidebarOpen
+                                else if (sidebarDrawer.opened)
+                                    sidebarDrawer.close()
+                                else
+                                    sidebarDrawer.open()
+                            }
                         }
-                        Item { Layout.preferredWidth: win.width >= 1000 ? 6 : 0 }
+                        Item { Layout.preferredWidth: win.phone ? 0 : 6 }
 
-                        // Day navigation as one segmented pill.
+                        // Day navigation as one segmented pill (moves to bottom bar on phone).
                         Rectangle {
+                            visible: !win.phone
                             Layout.preferredHeight: 36
                             Layout.preferredWidth: navRow.implicitWidth + 4
                             radius: 18
@@ -729,6 +751,7 @@ ApplicationWindow {
                         }
                         IconButton {
                             iconName: "list"
+                            visible: !win.phone
                             checked: backend.frontSection === "yearly"
                             tip: qsTr("Yearly Log")
                             onClicked: {
@@ -742,6 +765,7 @@ ApplicationWindow {
                         }
                         IconButton {
                             iconName: "grid"
+                            visible: !win.phone
                             checked: backend.frontSection === "habits"
                             tip: qsTr("Habit Tracker")
                             onClicked: {
@@ -755,6 +779,7 @@ ApplicationWindow {
                         }
                         IconButton {
                             iconName: "book"
+                            visible: !win.phone
                             checked: backend.coverMode
                             tip: qsTr("Cover page") + "  (Ctrl+Home)"
                             onClicked: backend.coverMode ? backend.openNotebook() : backend.showCover()
@@ -762,6 +787,7 @@ ApplicationWindow {
                         IconButton {
                             id: remindersButton
                             iconName: "bell"
+                            visible: !win.phone
                             badge: {
                                 let n = 0
                                 for (let i = 0; i < backend.reminders.length; ++i)
@@ -798,25 +824,29 @@ ApplicationWindow {
 
                     Item {
                         id: book
-                        readonly property real topPad: (backend.coverMode || win.inFrontSection) ? 10 : formatBar.height + 8
-                        readonly property real sidePad: win.compact ? 10 : 22
-                        readonly property real bottomPad: win.compact ? 10 : 20
+                        readonly property real topPad: (backend.coverMode || win.inFrontSection) ? (win.phone ? 4 : 10) : formatBar.height + (win.phone ? 4 : 8)
+                        readonly property real sidePad: win.phone ? 6 : (win.compact ? 10 : 22)
+                        readonly property real bottomPad: win.phone ? 6 : (win.compact ? 10 : 20)
                         readonly property real availW: Math.max(240, parent.width - sidePad * 2)
                         readonly property real availH: Math.max(240, parent.height - topPad - bottomPad)
-                        // Keep natural notebook proportions across full screen and split-screen tiles.
-                        width: win.spread
-                               ? Math.min(availW, Math.max(920, availH * 1.56))
-                               : Math.min(availW, Math.max(540, availH * 0.80))
-                        height: win.spread
-                                ? Math.min(availH, Math.max(460, width / 1.15))
-                                : Math.min(availH, Math.max(440, width / 0.58))
+                        // Keep natural notebook proportions across full screen, tablet, and phone.
+                        width: win.phone
+                               ? availW
+                               : win.spread
+                                 ? Math.min(availW, Math.max(920, availH * 1.56))
+                                 : Math.min(availW, Math.max(540, availH * 0.80))
+                        height: win.phone
+                                ? availH
+                                : win.spread
+                                  ? Math.min(availH, Math.max(460, width / 1.15))
+                                  : Math.min(availH, Math.max(440, width / 0.58))
                         x: Math.round((parent.width - width) / 2)
                         y: Math.round(topPad + (availH - height) / 2)
                         z: pageTurn.busy ? 2 : 0
                         visible: !backend.coverMode
 
                         readonly property int gap: win.spread ? 12 : 0
-                        readonly property int spiralSpace: win.spread ? 0 : 16
+                        readonly property int spiralSpace: win.spread ? 0 : (win.phone ? 8 : 16)
 
                         PaperSheet {
                             id: singleSheet
@@ -897,7 +927,7 @@ ApplicationWindow {
                         SpiralBinding {
                             z: 20
                             x: win.spread ? (parent.width - width) / 2 : 0
-                            width: win.spread ? 44 : 34
+                            width: win.phone ? 20 : (win.spread ? 44 : 34)
                             y: 18
                             height: parent.height - 36
                             twoPages: win.spread
@@ -985,6 +1015,84 @@ ApplicationWindow {
                         }
                     }
                 }
+
+                // ── Phone bottom navigation bar (thumb-reachable) ──────
+                Rectangle {
+                    id: phoneNavBar
+                    objectName: "phoneNavBar"
+                    visible: win.phone
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 54
+                    color: ui.surface
+                    Rectangle { width: parent.width; height: 1; color: ui.border }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 6
+                        anchors.rightMargin: 6
+                        spacing: 2
+
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "chevron-left"
+                            tip: qsTr("Previous day")
+                            onClicked: win.turnDay(-1)
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            label: qsTr("Today")
+                            onClicked: backend.goToday()
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "chevron-right"
+                            tip: qsTr("Next day")
+                            onClicked: win.turnDay(1)
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "list"
+                            checked: backend.frontSection === "yearly"
+                            tip: qsTr("Yearly Log")
+                            onClicked: {
+                                if (backend.frontSection === "yearly")
+                                    backend.openNotebook()
+                                else {
+                                    win.trackerSingleSlot = 0
+                                    backend.openFrontSection("yearly", backend.yearlySpread)
+                                }
+                            }
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "grid"
+                            checked: backend.frontSection === "habits"
+                            tip: qsTr("Habit Tracker")
+                            onClicked: {
+                                if (backend.frontSection === "habits")
+                                    backend.openNotebook()
+                                else {
+                                    win.trackerSingleSlot = 0
+                                    backend.openFrontSection("habits", backend.habitSpread)
+                                }
+                            }
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "book"
+                            checked: backend.coverMode
+                            tip: qsTr("Cover page")
+                            onClicked: backend.coverMode ? backend.openNotebook() : backend.showCover()
+                        }
+                        IconButton {
+                            Layout.fillWidth: true
+                            iconName: "bell"
+                            badge: remindersButton.badge
+                            tip: qsTr("Reminders")
+                            onClicked: reminderDrawer.open()
+                        }
+                    }
+                }
             }
         }
 
@@ -1017,6 +1125,31 @@ ApplicationWindow {
             }
             function onDateChanged() { win.maybeShowMonthIntro() }
             function onSoundEnabledChanged() { prefs.sound = backend.soundEnabled }
+        }
+
+        // Slide-over sidebar drawer on phone & tablet (swipeable from left edge).
+        Drawer {
+            id: sidebarDrawer
+            objectName: "sidebarDrawer"
+            edge: Qt.LeftEdge
+            interactive: win.width < 1000
+            dragMargin: win.width < 1000 ? 20 : 0
+            width: Math.min(300, win.width * 0.85)
+            height: win.height
+            z: 35
+            Overlay.modal: Rectangle { color: "#88000000" }
+            background: Rectangle { color: ui.sunk }
+
+            Sidebar {
+                anchors.fill: parent
+            }
+
+            Connections {
+                target: backend
+                function onDateChanged() { if (sidebarDrawer.opened) sidebarDrawer.close() }
+                function onCoverModeChanged() { if (sidebarDrawer.opened) sidebarDrawer.close() }
+                function onFrontSectionChanged() { if (sidebarDrawer.opened) sidebarDrawer.close() }
+            }
         }
 
         SearchPanel {

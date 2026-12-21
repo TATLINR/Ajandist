@@ -9,9 +9,25 @@ Popup {
     objectName: "stickerPopup"
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
     padding: 10
-    width: 340
+    width: Math.min(340, win.width - 24)
 
     property int tab: 0
+    property string activePack: "all"
+
+    readonly property var stickerPacks: [
+        { id: "flowers",   title: qsTr("Flowers") },
+        { id: "friends",   title: qsTr("Pofuduk and friends") },
+        { id: "turkiye",   title: qsTr("Türkiye") },
+        { id: "winter",    title: qsTr("Winter & Holiday") },
+        { id: "midnight",  title: qsTr("Midnight Blue") },
+        { id: "lavender",  title: qsTr("Lavender Vintage") },
+        { id: "lace",      title: qsTr("Lace Tapes") },
+        { id: "mood",      title: qsTr("Mood & Humor") },
+        { id: "cats",      title: qsTr("Cats") },
+        { id: "cozy",      title: qsTr("Cozy & Daily") },
+        { id: "botanical", title: qsTr("Botanical") },
+        { id: "autumn",    title: qsTr("Autumn") }
+    ]
 
     component PackTitle: Text {
         topPadding: 4
@@ -119,12 +135,54 @@ Popup {
             }
         }
 
+        // Pack filter strip for quick navigation across all sticker packs.
+        Flickable {
+            visible: popup.tab === 1
+            width: popup.availableWidth
+            height: 28
+            contentWidth: packChips.implicitWidth
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Row {
+                id: packChips
+                spacing: 4
+                Repeater {
+                    model: [{ id: "all", title: qsTr("All") }].concat(popup.stickerPacks)
+                    delegate: AbstractButton {
+                        id: chip
+                        required property var modelData
+                        height: 24
+                        width: chipText.implicitWidth + 14
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+                        checked: popup.activePack === chip.modelData.id
+                        onClicked: popup.activePack = chip.modelData.id
+                        background: Rectangle {
+                            radius: 12
+                            color: chip.checked ? Qt.alpha(theme.accent, 0.22)
+                                 : chip.hovered ? ui.hover : "transparent"
+                            border.color: chip.checked ? theme.accent : ui.border
+                        }
+                        contentItem: Text {
+                            id: chipText
+                            text: chip.modelData.title
+                            color: chip.checked ? ui.text : ui.textMuted
+                            font.pixelSize: 11
+                            font.weight: chip.checked ? Font.DemiBold : Font.Normal
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+        }
+
         // Drawn sticker packs, then the user's own cut-out stickers.
         ScrollView {
             id: packs
             visible: popup.tab === 1
             width: popup.availableWidth
-            height: 360
+            height: 332
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             contentWidth: availableWidth
@@ -134,8 +192,9 @@ Popup {
                 spacing: 6
 
                 Repeater {
-                    model: [{ id: "flowers", title: qsTr("Flowers") },
-                            { id: "friends", title: qsTr("Pofuduk and friends") }]
+                    model: popup.activePack === "all"
+                           ? popup.stickerPacks
+                           : popup.stickerPacks.filter(p => p.id === popup.activePack)
                     delegate: Column {
                         id: pack
                         required property var modelData
@@ -164,13 +223,13 @@ Popup {
                                         color: drawn.hovered ? ui.hover : "transparent"
                                     }
                                     contentItem: Image {
-                                        source: "qrc:/stickers/" + drawn.modelData.name + ".svg"
+                                        source: "qrc:/stickers/" + (drawn.modelData.file || (drawn.modelData.name + ".svg"))
                                         sourceSize: Qt.size(144, 144)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
                                         smooth: true
                                         scale: drawn.hovered ? 1.08 : 1
-                                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
+                                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutBack } }
                                     }
                                 }
                             }

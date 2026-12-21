@@ -8,7 +8,7 @@ import QtQuick.Dialogs
 Rectangle {
     id: bar
 
-    implicitWidth: Math.min(content.implicitWidth, parent.width)
+    implicitWidth: Math.min(content.implicitWidth + 8, parent ? parent.width : content.implicitWidth + 8)
     width: implicitWidth
     height: 44
     color: "transparent"
@@ -34,8 +34,19 @@ Rectangle {
         }
     }
 
+    Flickable {
+        id: barFlick
+        anchors.fill: parent
+        contentWidth: content.implicitWidth + 8
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentWidth > width
+        clip: true
+
     RowLayout {
         id: content
+        x: 4
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
 
@@ -660,5 +671,6 @@ Rectangle {
             tip: "Esc"
             onClicked: win.startDrawing(false)
         }
+    }
     }
 }

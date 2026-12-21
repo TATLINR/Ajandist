@@ -22,7 +22,7 @@ Item {
     }
 
     // The bound edge needs room for the spiral holes.
-    readonly property int bindMargin: 22
+    readonly property int bindMargin: win.phone ? 10 : 22
 
     signal turn(int delta)
 
@@ -71,11 +71,11 @@ Item {
 
     ColumnLayout {
         anchors.fill: paper
-        anchors.leftMargin: (sheet.dayHeader ? (win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? 0 : sheet.bindMargin)
-        anchors.rightMargin: (sheet.dayHeader ? (win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? sheet.bindMargin : 0)
-        anchors.topMargin: sheet.dayHeader ? (win.compact ? 12 : 20) : 6
-        anchors.bottomMargin: sheet.dayHeader ? (win.compact ? 10 : 18) : 6
-        spacing: sheet.dayHeader ? (win.compact ? 8 : 12) : 0
+        anchors.leftMargin: (sheet.dayHeader ? (win.phone ? 10 : win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? 0 : sheet.bindMargin)
+        anchors.rightMargin: (sheet.dayHeader ? (win.phone ? 10 : win.compact ? 14 : 26) : 6) + (sheet.side === "left" ? sheet.bindMargin : 0)
+        anchors.topMargin: sheet.dayHeader ? (win.phone ? 10 : win.compact ? 12 : 20) : 6
+        anchors.bottomMargin: sheet.dayHeader ? (win.phone ? 8 : win.compact ? 10 : 18) : 6
+        spacing: sheet.dayHeader ? (win.phone ? 6 : win.compact ? 8 : 12) : 0
 
         // Day heading: large date on the planning page, a quiet title on
         // the notes page so both halves of the book line up.

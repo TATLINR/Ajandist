@@ -38,6 +38,7 @@ class Backend : public QObject {
     Q_PROPERTY(QString coverTheme READ coverTheme NOTIFY coverChanged)
     Q_PROPERTY(QString coverIntention READ coverIntention NOTIFY coverChanged)
     Q_PROPERTY(QString coverNote READ coverNote NOTIFY coverChanged)
+    Q_PROPERTY(QString coverDesign READ coverDesign NOTIFY coverChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantList todos READ todos NOTIFY todosChanged)
     Q_PROPERTY(QStringList labels READ labels NOTIFY labelsChanged)
@@ -84,6 +85,7 @@ public:
     QString coverTheme() const { return m_cover.value("theme").toString(); }
     QString coverIntention() const { return m_cover.value("intention").toString(); }
     QString coverNote() const { return m_cover.value("note").toString(); }
+    QString coverDesign() const { return m_cover.value("design").toString("classic"); }
     QString status() const { return m_status; }
     QVariantList todos() const { return m_todos; }
     QStringList labels() const { return m_labels; }

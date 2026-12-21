@@ -16,11 +16,28 @@ Item {
     readonly property real pageW: 480
     readonly property real pageH: 680
     readonly property real fit: Math.min((width - 64) / (pageW * 2), (height - 56) / pageH, 1.25)
+    readonly property bool singleCover: width < 760
+    property int mobileCoverTab: 0 // 0 = Cover & design, 1 = This year questions
 
     // 0 = closed, 1 = open.
     property real progress: 0
 
     readonly property var yearPattern: /^(202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})$/
+
+    readonly property var coverDesigns: [
+        { id: "classic",          title: qsTr("Classic Burgundy"), image: "",                                 trim: ui.cloth },
+        { id: "ataturk-portrait", title: qsTr("Atatürk Portrait"), image: "qrc:/covers/ataturk-portrait.jpg", trim: "#1f1916" },
+        { id: "ay-yildiz",        title: qsTr("Crescent & Star"),  image: "qrc:/covers/ay-yildiz.jpg",        trim: "#460e16" },
+        { id: "almond-blossom",   title: qsTr("Almond Blossom"),   image: "qrc:/covers/almond-blossom.jpg",   trim: "#2d424b" },
+        { id: "burgundy-plaid",   title: qsTr("Burgundy Plaid"),   image: "qrc:/covers/burgundy-plaid.jpg",   trim: "#4d171c" },
+        { id: "ataturk-kocatepe", title: qsTr("Atatürk Kocatepe"), image: "qrc:/covers/ataturk-kocatepe.jpg", trim: "#1c2a35" }
+    ]
+    readonly property var activeCover: {
+        for (let i = 0; i < coverDesigns.length; ++i)
+            if (coverDesigns[i].id === backend.coverDesign)
+                return coverDesigns[i]
+        return coverDesigns[0]
+    }
 
     // 0 = first page lying on the right, 1 = turned over onto the left.
     property real turn: 0
@@ -60,8 +77,17 @@ Item {
 
     function openCover() {
         closeAnim.stop()
+        previewReopen.stop()
         if (progress < 1)
             openAnim.restart()
+    }
+
+    function previewClosedCover() {
+        autoOpen.stop()
+        openAnim.stop()
+        closeAnim.duration = 650
+        closeAnim.restart()
+        previewReopen.restart()
     }
 
     NumberAnimation {
@@ -72,7 +98,19 @@ Item {
         duration: 1100
         easing.type: Easing.InOutCubic
     }
-    NumberAnimation { id: closeAnim; target: cover; property: "progress"; to: 0; duration: 0 }
+    NumberAnimation {
+        id: closeAnim
+        target: cover
+        property: "progress"
+        to: 0
+        duration: 0
+        easing.type: Easing.InOutCubic
+    }
+    Timer {
+        id: previewReopen
+        interval: 2200
+        onTriggered: cover.openCover()
+    }
 
     // Each time the cover is shown it starts shut, then opens by itself.
     Timer {
@@ -121,6 +159,7 @@ Item {
 
     Item {
         id: book
+        visible: !cover.singleCover
         width: cover.pageW * 2
         height: cover.pageH
         anchors.centerIn: parent
@@ -345,19 +384,30 @@ Item {
                 angle: -180 * cover.progress
             }
 
-            // Outside: cloth, foil mark, year and name plate.
+            // Outside: cloth or custom cover artwork, spine hinge, elastic band.
             Rectangle {
                 id: front
                 anchors.fill: parent
                 visible: cover.progress < 0.5
                 radius: 6
-                color: ui.cloth
+                color: cover.activeCover.trim
+                clip: true
 
                 TapHandler { onTapped: cover.openCover() }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
 
+                Image {
+                    anchors.fill: parent
+                    visible: cover.activeCover.image !== ""
+                    source: cover.activeCover.image
+                    fillMode: Image.PreserveAspectCrop
+                    smooth: true
+                    mipmap: true
+                }
+
                 Canvas {
                     anchors.fill: parent
+                    visible: cover.activeCover.image === ""
                     onPaint: {
                         const ctx = getContext("2d")
                         ctx.clearRect(0, 0, width, height)
@@ -380,14 +430,15 @@ Item {
                     radius: parent.radius
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.35) }
+                        GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.38) }
                         GradientStop { position: 0.7; color: Qt.rgba(0, 0, 0, 0.08) }
                         GradientStop { position: 1.0; color: "transparent" }
                     }
                 }
                 Rectangle { x: 26; width: 1; height: parent.height; color: Qt.rgba(0, 0, 0, 0.25) }
-                // Blind-debossed frame.
+                // Blind-debossed frame (classic cover only).
                 Rectangle {
+                    visible: cover.activeCover.image === ""
                     anchors.fill: parent
                     anchors.margins: 36
                     anchors.leftMargin: 50
@@ -397,6 +448,7 @@ Item {
                 }
                 Image {
                     id: emblem
+                    visible: cover.activeCover.image === ""
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.horizontalCenterOffset: 7
                     y: 130
@@ -409,6 +461,7 @@ Item {
                     mipmap: true
                 }
                 Text {
+                    visible: cover.activeCover.image === ""
                     anchors.horizontalCenter: emblem.horizontalCenter
                     y: emblem.y + emblem.height * 0.9
                     text: backend.coverYear
@@ -418,6 +471,7 @@ Item {
                     font.letterSpacing: 6
                 }
                 Rectangle {
+                    visible: cover.activeCover.image === ""
                     anchors.horizontalCenter: emblem.horizontalCenter
                     y: 540
                     width: 270
@@ -444,6 +498,7 @@ Item {
                     anchors.rightMargin: 44
                     width: 14
                     height: parent.height
+                    opacity: cover.activeCover.image === "" ? 1.0 : 0.72
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
                         GradientStop { position: 0.0; color: "#1c0a10" }
@@ -460,7 +515,7 @@ Item {
                 anchors.fill: parent
                 visible: cover.progress >= 0.5
                 radius: 6
-                color: ui.cloth
+                color: cover.activeCover.trim
                 transform: Scale { origin.x: cover.pageW / 2; xScale: -1 }
 
                 PaperFill {
@@ -529,17 +584,382 @@ Item {
                         }
                         Item { Layout.fillHeight: true }
 
-                        Image {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 120
-                            Layout.preferredHeight: 120
-                            source: "qrc:/icons/emblem.png"
-                            sourceSize: Qt.size(240, 240)
-                            fillMode: Image.PreserveAspectFit
-                            opacity: win.darkPage ? 0.5 : 0.75
-                            smooth: true
-                            mipmap: true
+                        // Cover selector: pick any bundled cover and preview it closed.
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: qsTr("Cover design")
+                                    color: win.inkSoft
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                }
+                                Item { Layout.fillWidth: true }
+                                AbstractButton {
+                                    id: previewBtn
+                                    implicitWidth: previewLbl.implicitWidth + 14
+                                    implicitHeight: 22
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.NoFocus
+                                    onClicked: cover.previewClosedCover()
+                                    background: Rectangle {
+                                        radius: 11
+                                        color: previewBtn.hovered ? Qt.alpha(win.ink, 0.1) : "transparent"
+                                        border.color: win.rule
+                                    }
+                                    contentItem: Text {
+                                        id: previewLbl
+                                        text: qsTr("Preview cover")
+                                        color: win.inkSoft
+                                        font.pixelSize: 11
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                }
+                            }
+
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 10
+                                Repeater {
+                                    model: cover.coverDesigns
+                                    delegate: AbstractButton {
+                                        id: coverThumb
+                                        required property var modelData
+                                        readonly property bool selected: backend.coverDesign === modelData.id
+                                        width: 52
+                                        height: 74
+                                        hoverEnabled: true
+                                        focusPolicy: Qt.NoFocus
+                                        onClicked: {
+                                            backend.setCoverField("coverDesign", modelData.id)
+                                            cover.previewClosedCover()
+                                        }
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 350
+                                        ToolTip.text: modelData.title
+                                        background: Rectangle {
+                                            radius: 5
+                                            color: coverThumb.modelData.trim
+                                            border.width: coverThumb.selected ? 2.5 : 1
+                                            border.color: coverThumb.selected ? theme.accent
+                                                        : coverThumb.hovered ? win.ink : win.rule
+                                            clip: true
+
+                                            Image {
+                                                anchors.fill: parent
+                                                anchors.margins: coverThumb.selected ? 2 : 1
+                                                visible: coverThumb.modelData.image !== ""
+                                                source: coverThumb.modelData.image
+                                                sourceSize: Qt.size(120, 170)
+                                                fillMode: Image.PreserveAspectCrop
+                                                smooth: true
+                                                mipmap: true
+                                            }
+                                            Image {
+                                                anchors.centerIn: parent
+                                                visible: coverThumb.modelData.image === ""
+                                                width: 28
+                                                height: 28
+                                                source: "qrc:/icons/emblem.png"
+                                                sourceSize: Qt.size(64, 64)
+                                                fillMode: Image.PreserveAspectFit
+                                                smooth: true
+                                            }
+                                        }
+                                        scale: hovered ? 1.06 : 1.0
+                                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutBack } }
+                                    }
+                                }
+                            }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Single-page mobile & portrait-tablet cover view ────────────────
+    Item {
+        id: mobileCover
+        objectName: "mobileCover"
+        visible: cover.singleCover
+        anchors.fill: parent
+        anchors.margins: win.phone ? 8 : 20
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 10
+
+            // Switch between Cover/Design and This Year questions on compact screens.
+            Row {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 6
+                Repeater {
+                    model: [qsTr("Cover"), qsTr("This year")]
+                    delegate: AbstractButton {
+                        id: mcTab
+                        implicitWidth: mcLbl.implicitWidth + 28
+                        implicitHeight: 32
+                        checked: cover.mobileCoverTab === index
+                        onClicked: cover.mobileCoverTab = index
+                        background: Rectangle {
+                            radius: 16
+                            color: mcTab.checked ? Qt.alpha(theme.accent, 0.22) : ui.raised
+                            border.color: mcTab.checked ? theme.accent : ui.border
+                        }
+                        contentItem: Text {
+                            id: mcLbl
+                            text: modelData
+                            color: mcTab.checked ? ui.text : ui.textMuted
+                            font.pixelSize: 13
+                            font.weight: mcTab.checked ? Font.DemiBold : Font.Normal
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+
+            // Tab 0: Identity, Year, Cover preview & picker.
+            PaperFill {
+                visible: cover.mobileCoverTab === 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.maximumWidth: 520
+                Layout.alignment: Qt.AlignHCenter
+                radius: 12
+
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 14
+
+                        // Compact preview of the selected cover art.
+                        Rectangle {
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.preferredWidth: 132
+                            Layout.preferredHeight: 186
+                            radius: 8
+                            color: cover.activeCover.trim
+                            clip: true
+                            border.color: win.rule
+
+                            Image {
+                                anchors.fill: parent
+                                visible: cover.activeCover.image !== ""
+                                source: cover.activeCover.image
+                                fillMode: Image.PreserveAspectCrop
+                                smooth: true
+                                mipmap: true
+                            }
+                            Image {
+                                anchors.centerIn: parent
+                                visible: cover.activeCover.image === ""
+                                width: 64
+                                height: 64
+                                source: "qrc:/icons/emblem.png"
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                            }
+                        }
+
+                        // Owner name
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text {
+                                text: qsTr("This planner belongs to")
+                                color: win.inkSoft
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                            TextInput {
+                                Layout.fillWidth: true
+                                text: backend.coverOwner
+                                color: win.ink
+                                font.family: ui.display
+                                font.italic: true
+                                font.pixelSize: 22
+                                maximumLength: 30
+                                selectByMouse: true
+                                onTextChanged: if (text !== backend.coverOwner) backend.setCoverField("coverOwner", text)
+                            }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: win.rule }
+                        }
+
+                        YearPicker {
+                            Layout.alignment: Qt.AlignHCenter
+                        }
+
+                        // Touch-friendly horizontal cover design strip
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text {
+                                text: qsTr("Cover design")
+                                color: win.inkSoft
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                            }
+                            Flickable {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 80
+                                contentWidth: mobCoversRow.implicitWidth
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                Row {
+                                    id: mobCoversRow
+                                    spacing: 10
+                                    Repeater {
+                                        model: cover.coverDesigns
+                                        delegate: AbstractButton {
+                                            required property var modelData
+                                            readonly property bool selected: backend.coverDesign === modelData.id
+                                            width: 54
+                                            height: 76
+                                            onClicked: backend.setCoverField("coverDesign", modelData.id)
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: modelData.trim
+                                                border.width: selected ? 2.5 : 1
+                                                border.color: selected ? theme.accent : win.rule
+                                                clip: true
+                                                Image {
+                                                    anchors.fill: parent
+                                                    anchors.margins: selected ? 2 : 1
+                                                    visible: modelData.image !== ""
+                                                    source: modelData.image
+                                                    sourceSize: Qt.size(120, 170)
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    smooth: true
+                                                }
+                                                Image {
+                                                    anchors.centerIn: parent
+                                                    visible: modelData.image === ""
+                                                    width: 28
+                                                    height: 28
+                                                    source: "qrc:/icons/emblem.png"
+                                                    fillMode: Image.PreserveAspectFit
+                                                    smooth: true
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tab 1: This year reflection questions.
+            PaperFill {
+                visible: cover.mobileCoverTab === 1
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.maximumWidth: 520
+                Layout.alignment: Qt.AlignHCenter
+                radius: 12
+
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 14
+
+                        Text {
+                            text: qsTr("This year")
+                            color: win.ink
+                            font.family: ui.display
+                            font.pixelSize: 26
+                            font.weight: Font.Bold
+                        }
+
+                        Repeater {
+                            model: [
+                                { key: "coverTheme", label: qsTr("What is my purpose in life, what do I want?") },
+                                { key: "coverIntention", label: qsTr("What is your biggest goal this year?") },
+                                { key: "coverNote", label: qsTr("Note to myself") }
+                            ]
+                            delegate: ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.label
+                                    color: win.inkSoft
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                    wrapMode: Text.WordWrap
+                                }
+                                TextEdit {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: Math.max(32, contentHeight + 8)
+                                    text: backend[modelData.key]
+                                    color: win.textColor
+                                    font.family: win.textFont
+                                    font.pixelSize: 16
+                                    wrapMode: TextEdit.Wrap
+                                    selectByMouse: true
+                                    onTextChanged: if (text !== backend[modelData.key]) backend.setCoverField(modelData.key, text)
+                                }
+                                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: win.rule }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom action buttons on single-page cover
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 520
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 10
+
+                AbstractButton {
+                    Layout.preferredHeight: 42
+                    Layout.preferredWidth: mobDaysLbl.implicitWidth + 24
+                    onClicked: backend.openNotebook()
+                    background: Rectangle { radius: 21; color: ui.raised; border.color: ui.border }
+                    contentItem: Text {
+                        id: mobDaysLbl
+                        text: qsTr("Go to days")
+                        color: ui.text
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                AbstractButton {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    onClicked: backend.openFrontSection("yearly", 0)
+                    background: Rectangle { radius: 21; color: theme.accent }
+                    contentItem: Text {
+                        text: qsTr("Open the planner")
+                        color: theme.accentForeground
+                        font.pixelSize: 14
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }

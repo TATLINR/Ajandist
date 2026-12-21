@@ -349,14 +349,20 @@ void Backend::setCoverField(const QString &field, const QString &value) {
         key.remove(0, 5);
         key[0] = key.at(0).toLower();
     }
-    static const QStringList allowed{"owner", "year", "theme", "intention", "note"};
+    static const QStringList allowed{"owner", "year", "theme", "intention", "note", "design"};
     if (!allowed.contains(key))
         return;
     const int limit = key == "intention" || key == "note" ? 2000
                       : key == "year" ? 4
                       : key == "owner" ? 30
+                      : key == "design" ? 40
                       : 300;
     const QString clean = value.left(limit);
+    static const QStringList validDesigns{
+        "classic", "ataturk-portrait", "ay-yildiz", "almond-blossom", "burgundy-plaid", "ataturk-kocatepe"
+    };
+    if (key == "design" && !validDesigns.contains(clean))
+        return;
     // Four digits, starting from 2026.
     static const QRegularExpression yearPattern(
         "^(202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})$");
@@ -1434,18 +1440,19 @@ bool isLibraryFile(const QString &file) {
 
 QVariantList Backend::builtinStickers() const {
     QVariantList result;
-    const QStringList files = QDir(":/stickers").entryList({"*.svg"}, QDir::Files, QDir::Name);
+    const QStringList files = QDir(":/stickers").entryList({"*.svg", "*.png"}, QDir::Files, QDir::Name);
     for (const QString &file : files) {
         QVariantMap entry;
-        entry.insert("name", file.chopped(4));
+        entry.insert("name", QFileInfo(file).completeBaseName());
+        entry.insert("file", file);
         entry.insert("pack", file.section('-', 0, 0));
         result << entry;
     }
     return result;
 }
 
-// Built-in stickers are vector drawings: the page keeps its own copy, so
-// it stays sharp at any size and survives the app changing its packs.
+// Built-in stickers are bundled inside the binary: the page keeps its own copy,
+// so it survives the app changing its packs.
 // Where the next sticker lands: spots around the page rather than its middle,
 // where note cards start, so a few placed in a row do not cover each other.
 static QPointF stickerSpot(int count) {
@@ -1457,12 +1464,19 @@ static QPointF stickerSpot(int count) {
 }
 
 bool Backend::placeBuiltinSticker(const QString &name) {
-    static const QRegularExpression valid("^[a-z]+-[0-9]{2}$");
-    const QString source = ":/stickers/" + name + ".svg";
-    if (m_coverMode || !valid.match(name).hasMatch() || !QFile::exists(source) || m_images.size() >= 30)
+    static const QRegularExpression valid("^[a-z]+-[0-9]{2,3}$");
+    if (m_coverMode || !valid.match(name).hasMatch() || m_images.size() >= 30)
+        return false;
+    QString ext = ".svg";
+    QString source = ":/stickers/" + name + ext;
+    if (!QFile::exists(source)) {
+        ext = ".png";
+        source = ":/stickers/" + name + ext;
+    }
+    if (!QFile::exists(source))
         return false;
     QDir().mkpath(m_dataDirectory + "/images");
-    const QString file = "images/" + QUuid::createUuid().toString(QUuid::WithoutBraces).left(12) + ".svg";
+    const QString file = "images/" + QUuid::createUuid().toString(QUuid::WithoutBraces).left(12) + ext;
     const QString target = m_dataDirectory + "/" + file;
     if (!QFile::copy(source, target))
         return false;

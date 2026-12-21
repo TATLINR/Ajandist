@@ -6,8 +6,8 @@ import QtQuick.Layouts
 // needed. Weekday and month names come from the desktop's locale.
 Popup {
     id: picker
-    width: 360
-    height: 420
+    width: Math.min(360, win.width - 24)
+    height: Math.min(420, win.height - 48)
     modal: true
     focus: true
     padding: 0
