@@ -1,8 +1,11 @@
 package com.tatlinr.ajandist.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,10 +14,10 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -69,9 +73,9 @@ import com.tatlinr.ajandist.ui.theme.parseColorHex
 import com.tatlinr.ajandist.ui.theme.rememberAssetBitmap
 
 /**
- * Non-scrolling two-stage book opening experience:
- *   Stage 0: Closed Front Cover (tap or swipe left to flip open; bottom strip picks cover design)
- *   Stage 1: Inside Cover (owner, year, reflection questions, "Ajandayı Aç"; swipe right returns to front cover)
+ * Clean non-scrolling two-stage hardcover opening:
+ *   Stage 0: Closed Front Cover + bottom 6-cover thumbnail strip (tap cover or swipe left to swing open)
+ *   Stage 1: Inside Cover underneath (revealed as the front cover swings open from its left spine)
  */
 @Composable
 fun CoverScreen(
@@ -86,10 +90,11 @@ fun CoverScreen(
     var opened by remember { mutableStateOf(false) }
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
-    val flipAngle by animateFloatAsState(
-        targetValue = if (opened) 180f else 0f,
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-        label = "coverFlip"
+    // 0f = closed, 1f = swung open from the left spine
+    val openProgress by animateFloatAsState(
+        targetValue = if (opened) 1f else 0f,
+        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+        label = "coverSwing"
     )
 
     val activeDesign = COVER_DESIGNS.firstOrNull { it.id == cover.design } ?: COVER_DESIGNS.first()
@@ -106,11 +111,11 @@ fun CoverScreen(
                     onDragStart = { dragAccum = 0f },
                     onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
                     onDragEnd = {
-                        if (!opened && dragAccum < -70f) {
+                        if (!opened && dragAccum < -65f) {
                             opened = true
-                        } else if (opened && dragAccum > 70f) {
+                        } else if (opened && dragAccum > 65f) {
                             opened = false
-                        } else if (opened && dragAccum < -90f) {
+                        } else if (opened && dragAccum < -95f) {
                             onOpenDaily()
                         }
                         dragAccum = 0f
@@ -120,45 +125,13 @@ fun CoverScreen(
             .padding(horizontal = if (isTablet) 28.dp else 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (flipAngle <= 90f) {
-            // ── STAGE 0: FRONT COVER (No vertical scrolling) ───────────────
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = -flipAngle
-                        cameraDistance = 14f * density
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Spacer(Modifier.height(2.dp))
-
-                // Centered Physical Hardcover Book
-                FrontHardcoverBook(
-                    cover = cover,
-                    design = activeDesign,
-                    onTapOpen = { opened = true },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(vertical = 8.dp)
-                )
-
-                // Compact Cover Design Selector Strip at bottom
-                CoverDesignStrip(
-                    selectedId = cover.design,
-                    selectedTitle = activeDesign.title,
-                    onSelectDesign = onSelectDesign
-                )
-            }
-        } else {
-            // ── STAGE 1: INSIDE COVER (No vertical scrolling) ──────────────
+        // ── UNDERNEATH: INSIDE COVER (fades in smoothly as cover swings open) ──
+        if (openProgress > 0.05f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        rotationY = 180f - flipAngle
-                        cameraDistance = 14f * density
+                        alpha = ((openProgress - 0.05f) / 0.55f).coerceIn(0f, 1f)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -209,6 +182,43 @@ fun CoverScreen(
                 }
             }
         }
+
+        // ── ON TOP: FRONT HARDCOVER BOOK (swings open from left spine!) ────────
+        if (openProgress < 0.96f) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    FrontHardcoverBook(
+                        cover = cover,
+                        design = activeDesign,
+                        openProgress = openProgress,
+                        onTapOpen = { opened = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = !opened,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    CoverDesignStrip(
+                        selectedId = cover.design,
+                        selectedTitle = activeDesign.title,
+                        onSelectDesign = onSelectDesign
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -216,6 +226,7 @@ fun CoverScreen(
 private fun FrontHardcoverBook(
     cover: CoverData,
     design: CoverDesignDef,
+    openProgress: Float,
     onTapOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -223,18 +234,27 @@ private fun FrontHardcoverBook(
     val coverBitmap = rememberAssetBitmap(design.assetPath)
     val emblemBitmap = rememberAssetBitmap("emblem.png")
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
+        val ratio = 480f / 680f
+        val bookW = minOf(maxWidth, maxHeight * ratio)
+        val bookH = bookW / ratio
+
         Box(
             modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(480f / 680f, matchHeightConstraintsFirst = true)
+                .size(width = bookW, height = bookH)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                    rotationY = -openProgress * 105f
+                    cameraDistance = 16f * density
+                    alpha = (1f - ((openProgress - 0.62f) / 0.34f).coerceIn(0f, 1f))
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .background(trimColor)
                 .border(1.dp, AjandistColors.Foil.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                .clickable(onClick = onTapOpen)
+                .clickable(enabled = openProgress < 0.1f, onClick = onTapOpen)
         ) {
             if (coverBitmap != null) {
                 Image(
@@ -256,32 +276,32 @@ private fun FrontHardcoverBook(
                             Image(
                                 bitmap = emblemBitmap,
                                 contentDescription = "Ajandist",
-                                modifier = Modifier.size(128.dp)
+                                modifier = Modifier.size(116.dp)
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = cover.year.toString(),
                             color = AjandistColors.Foil,
                             fontFamily = AjandistFonts.Playfair,
-                            fontSize = 32.sp,
+                            fontSize = 30.sp,
                             letterSpacing = 5.sp
                         )
                         if (cover.owner.isNotBlank()) {
-                            Spacer(Modifier.height(18.dp))
+                            Spacer(Modifier.height(16.dp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Color.Black.copy(alpha = 0.25f))
                                     .border(1.dp, AjandistColors.Foil.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 18.dp, vertical = 7.dp)
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = cover.owner,
                                     color = AjandistColors.Foil,
                                     fontFamily = AjandistFonts.Playfair,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -290,7 +310,7 @@ private fun FrontHardcoverBook(
                 }
             }
 
-            // Spine shadow
+            // Left spine hinge shadow
             Box(
                 modifier = Modifier
                     .width(22.dp)
@@ -302,23 +322,23 @@ private fun FrontHardcoverBook(
                     )
             )
 
-            // Elastic band
+            // Elastic closure band
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 24.dp)
+                    .padding(end = 22.dp)
                     .width(10.dp)
                     .fillMaxHeight()
                     .background(Color(0xB81C0A10))
             )
 
-            // Subtle tap-to-open pill at bottom
+            // Tap/swipe hint pill
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 14.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.52f))
+                    .background(Color.Black.copy(alpha = 0.54f))
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -340,7 +360,7 @@ private fun CoverDesignStrip(
 ) {
     val emblemBitmap = rememberAssetBitmap("emblem.png")
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -417,10 +437,9 @@ private fun SingleInsideCoverPage(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(10.dp))
                 .background(paperBg)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top bar: Back to front cover + Year stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -453,49 +472,47 @@ private fun SingleInsideCoverPage(
                 }
             }
 
-            // Owner + Reflection fields neatly fitted on one screen (no scroll)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                CompactCoverField(
-                    label = "Bu ajanda şuna ait",
-                    value = cover.owner,
-                    placeholder = "Adın",
-                    paperInk = paperInk,
-                    paperSoft = paperSoft,
-                    paperRule = paperRule,
-                    italic = true,
-                    fontSize = 20,
-                    onChange = { v -> onUpdateCover { it.copy(owner = v.take(30)) } }
-                )
-                CompactCoverField(
-                    label = "Hayat amacım ne, ne istiyorum?",
-                    value = cover.theme,
-                    placeholder = "Buraya yaz...",
-                    paperInk = paperInk,
-                    paperSoft = paperSoft,
-                    paperRule = paperRule,
-                    onChange = { v -> onUpdateCover { it.copy(theme = v) } }
-                )
-                CompactCoverField(
-                    label = "Bu yıl en büyük hedefin ne?",
-                    value = cover.intention,
-                    placeholder = "Buraya yaz...",
-                    paperInk = paperInk,
-                    paperSoft = paperSoft,
-                    paperRule = paperRule,
-                    onChange = { v -> onUpdateCover { it.copy(intention = v) } }
-                )
-                CompactCoverField(
-                    label = "Kendime not",
-                    value = cover.note,
-                    placeholder = "Buraya yaz...",
-                    paperInk = paperInk,
-                    paperSoft = paperSoft,
-                    paperRule = paperRule,
-                    onChange = { v -> onUpdateCover { it.copy(note = v) } }
-                )
-            }
+            CompactCoverField(
+                label = "Bu ajanda şuna ait",
+                value = cover.owner,
+                placeholder = "Adın",
+                paperInk = paperInk,
+                paperSoft = paperSoft,
+                paperRule = paperRule,
+                italic = true,
+                fontSize = 19,
+                onChange = { v -> onUpdateCover { it.copy(owner = v.take(30)) } }
+            )
+            CompactCoverField(
+                label = "Hayat amacım ne, ne istiyorum?",
+                value = cover.theme,
+                placeholder = "Buraya yaz...",
+                paperInk = paperInk,
+                paperSoft = paperSoft,
+                paperRule = paperRule,
+                onChange = { v -> onUpdateCover { it.copy(theme = v) } }
+            )
+            CompactCoverField(
+                label = "Bu yıl en büyük hedefin ne?",
+                value = cover.intention,
+                placeholder = "Buraya yaz...",
+                paperInk = paperInk,
+                paperSoft = paperSoft,
+                paperRule = paperRule,
+                onChange = { v -> onUpdateCover { it.copy(intention = v) } }
+            )
+            CompactCoverField(
+                label = "Kendime not",
+                value = cover.note,
+                placeholder = "Buraya yaz...",
+                paperInk = paperInk,
+                paperSoft = paperSoft,
+                paperRule = paperRule,
+                onChange = { v -> onUpdateCover { it.copy(note = v) } }
+            )
 
-            // Bottom Actions
+            Spacer(Modifier.weight(1f))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -671,7 +688,7 @@ private fun CompactCoverField(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(label, color = paperSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         BasicTextField(
             value = value,
             onValueChange = onChange,
