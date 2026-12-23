@@ -166,55 +166,71 @@ fun DailyPlannerScreen(
                 modifier = Modifier.fillMaxSize()
             ) { date ->
                 val shownPage = state.snapshot.pages[date.toString()] ?: DayPage()
-                if (isTablet) {
-                    Row(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val sheetW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                    val sheetH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+                    if (isTablet) {
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            PaperCard(
+                                darkPage = state.darkPage,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                DayHeader(date, shownPage, state.darkPage)
+                                AgendaContent(
+                                    selectedDate = date,
+                                    page = shownPage,
+                                    darkPage = state.darkPage,
+                                    onSlotChange = vm::setSlotText
+                                )
+                            }
+
+                            SpiralDivider(modifier = Modifier.width(20.dp).fillMaxHeight())
+
+                            PaperCard(
+                                darkPage = state.darkPage,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                NotesAndCanvasContent(
+                                    state = state,
+                                    page = shownPage,
+                                    vm = vm
+                                )
+                            }
+                        }
+                    } else {
                         PaperCard(
                             darkPage = state.darkPage,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             DayHeader(date, shownPage, state.darkPage)
-                            AgendaContent(
-                                selectedDate = date,
-                                page = shownPage,
-                                darkPage = state.darkPage,
-                                onSlotChange = vm::setSlotText
-                            )
-                        }
-
-                        SpiralDivider(modifier = Modifier.width(20.dp).fillMaxHeight())
-
-                        PaperCard(
-                            darkPage = state.darkPage,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        ) {
-                            NotesAndCanvasContent(
-                                state = state,
-                                page = shownPage,
-                                vm = vm
-                            )
+                            if (shownPage.type == "agenda") {
+                                AgendaContent(
+                                    selectedDate = date,
+                                    page = shownPage,
+                                    darkPage = state.darkPage,
+                                    onSlotChange = vm::setSlotText
+                                )
+                            } else {
+                                NotesAndCanvasContent(
+                                    state = state,
+                                    page = shownPage,
+                                    vm = vm
+                                )
+                            }
                         }
                     }
-                } else {
-                    PaperCard(
-                        darkPage = state.darkPage,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        DayHeader(date, shownPage, state.darkPage)
-                        if (shownPage.type == "agenda") {
-                            AgendaContent(
-                                selectedDate = date,
-                                page = shownPage,
-                                darkPage = state.darkPage,
-                                onSlotChange = vm::setSlotText
-                            )
-                        } else {
-                            NotesAndCanvasContent(
-                                state = state,
-                                page = shownPage,
-                                vm = vm
-                            )
-                        }
-                    }
+
+                    // Full-page free-placement overlay: stickers & note cards can go ANYWHERE
+                    // on the sheet (date header, hourly agenda, notes, margins, or across spread).
+                    FullPageObjectsOverlay(
+                        page = shownPage,
+                        dateKey = date.toString(),
+                        drawMode = state.drawMode,
+                        sheetW = sheetW,
+                        sheetH = sheetH,
+                        vm = vm
+                    )
                 }
             }
 
@@ -241,17 +257,14 @@ fun DailyPlannerScreen(
     if (showStickerDialog) {
         StickerPickerDialog(
             onPickImageSticker = { assetPath ->
-                if (!isTablet && page.type == "agenda") vm.setPageType("lines")
                 vm.addImageSticker(assetPath)
                 showStickerDialog = false
             },
             onPickEmoji = { emoji ->
-                if (!isTablet && page.type == "agenda") vm.setPageType("lines")
                 vm.addSticker(emoji)
                 showStickerDialog = false
             },
             onPickNoteCard = { style ->
-                if (!isTablet && page.type == "agenda") vm.setPageType("lines")
                 vm.addNoteCard(style)
                 showStickerDialog = false
             },
@@ -662,11 +675,8 @@ private fun NotesAndCanvasContent(
     val rule = if (state.darkPage) AjandistColors.PaperDarkRule else AjandistColors.PaperLightRule
     val fontFamily = AjandistFonts.forStyle(page.style)
     val livePoints = remember { mutableStateListOf<StrokePoint>() }
-    var selectedStickerId by remember(state.dateKey) { mutableStateOf<String?>(null) }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val boxW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val boxH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+    Box(modifier = Modifier.fillMaxSize()) {
 
         // Paper background rulings
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -731,134 +741,6 @@ private fun NotesAndCanvasContent(
             },
             modifier = Modifier.fillMaxSize()
         )
-
-        // Draggable Note Cards
-        page.notes.forEach { card ->
-            val cardBg = if (card.style == "kraft") Color(0xFFE7D3B1) else Color(0xFFFFF8DF)
-            Column(
-                modifier = Modifier
-                    .offset { IntOffset((card.x * boxW * 0.55f).roundToInt(), (card.y * boxH * 0.6f).roundToInt()) }
-                    .width(175.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(cardBg)
-                    .border(1.dp, Color(0x33000000), RoundedCornerShape(8.dp))
-                    .padding(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(AjandistColors.Cloth))
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = "Sil",
-                        tint = Color(0xFF5A4638),
-                        modifier = Modifier.size(16.dp).clickable { vm.removeNoteCard(card.id) }
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                BasicTextField(
-                    value = card.text,
-                    onValueChange = { vm.updateNoteCard(card.id, it) },
-                    textStyle = TextStyle(color = Color(0xFF2C221A), fontFamily = AjandistFonts.Caveat, fontSize = 18.sp),
-                    decorationBox = { inner ->
-                        if (card.text.isEmpty()) Text("Not kartı...", color = Color(0x882C221A), fontFamily = AjandistFonts.Caveat, fontSize = 18.sp)
-                        inner()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // Draggable PNG & Emoji Stickers with tap-to-select resize/delete toolbar
-        page.stickers.forEach { st ->
-            var dragX by remember(st.id, st.x) { mutableFloatStateOf(st.x * boxW) }
-            var dragY by remember(st.id, st.y) { mutableFloatStateOf(st.y * boxH) }
-            val isSelected = selectedStickerId == st.id
-            val baseDp = if (st.assetPath.isNotEmpty()) 84f else 44f
-            val sizeDp = (baseDp * st.scale).dp
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .offset { IntOffset((dragX - baseDp * st.scale).roundToInt(), (dragY - baseDp * st.scale).roundToInt()) }
-                    .pointerInput(st.id, state.drawMode) {
-                        if (!state.drawMode) {
-                            detectDragGestures(
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    dragX = (dragX + dragAmount.x).coerceIn(32f, boxW - 32f)
-                                    dragY = (dragY + dragAmount.y).coerceIn(32f, boxH - 32f)
-                                },
-                                onDragEnd = { vm.moveSticker(st.id, dragX / boxW, dragY / boxH) }
-                            )
-                        }
-                    }
-            ) {
-                if (isSelected && !state.drawMode) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AjandistColors.Raised)
-                            .border(1.dp, AjandistColors.BorderStrong, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Rounded.Remove,
-                            contentDescription = "Küçült",
-                            tint = AjandistColors.Text,
-                            modifier = Modifier.size(20.dp).clickable { vm.scaleSticker(st.id, -0.2f) }.padding(2.dp)
-                        )
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = "Büyüt",
-                            tint = AjandistColors.Text,
-                            modifier = Modifier.size(20.dp).clickable { vm.scaleSticker(st.id, +0.2f) }.padding(2.dp)
-                        )
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = "Sil",
-                            tint = AjandistColors.Danger,
-                            modifier = Modifier.size(20.dp).clickable {
-                                selectedStickerId = null
-                                vm.removeSticker(st.id)
-                            }.padding(2.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(sizeDp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .then(
-                            if (isSelected) Modifier.border(1.5.dp, AjandistColors.Foil, RoundedCornerShape(8.dp))
-                            else Modifier
-                        )
-                        .clickable(enabled = !state.drawMode) {
-                            selectedStickerId = if (isSelected) null else st.id
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (st.assetPath.isNotEmpty()) {
-                        val bmp = rememberAssetBitmap(st.assetPath)
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp,
-                                contentDescription = "Çıkartma",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    } else {
-                        Text(st.glyph, fontSize = (32f * st.scale).sp)
-                    }
-                }
-            }
-        }
 
         // Vector Drawing Layer
         Canvas(
@@ -931,6 +813,157 @@ private fun NotesAndCanvasContent(
                     if (state.drawTool == DrawTool.HIGHLIGHTER) 18f else state.penWidth,
                     state.drawTool == DrawTool.HIGHLIGHTER
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullPageObjectsOverlay(
+    page: DayPage,
+    dateKey: String,
+    drawMode: Boolean,
+    sheetW: Float,
+    sheetH: Float,
+    vm: PlannerViewModel
+) {
+    var selectedStickerId by remember(dateKey) { mutableStateOf<String?>(null) }
+
+    // Draggable Note Cards anywhere on the page
+    page.notes.forEach { card ->
+        var cardX by remember(card.id, card.x) { mutableFloatStateOf(card.x * sheetW) }
+        var cardY by remember(card.id, card.y) { mutableFloatStateOf(card.y * sheetH) }
+        val cardBg = if (card.style == "kraft") Color(0xFFE7D3B1) else Color(0xFFFFF8DF)
+        Column(
+            modifier = Modifier
+                .offset { IntOffset((cardX - 88f).roundToInt(), (cardY - 40f).roundToInt()) }
+                .width(176.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(cardBg)
+                .border(1.dp, Color(0x33000000), RoundedCornerShape(8.dp))
+                .pointerInput(card.id, drawMode) {
+                    if (!drawMode) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            cardX = (cardX + dragAmount.x).coerceIn(48f, sheetW - 48f)
+                            cardY = (cardY + dragAmount.y).coerceIn(32f, sheetH - 32f)
+                        }
+                    }
+                }
+                .padding(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(AjandistColors.Cloth))
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Sil",
+                    tint = Color(0xFF5A4638),
+                    modifier = Modifier.size(16.dp).clickable { vm.removeNoteCard(card.id) }
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            BasicTextField(
+                value = card.text,
+                onValueChange = { vm.updateNoteCard(card.id, it) },
+                textStyle = TextStyle(color = Color(0xFF2C221A), fontFamily = AjandistFonts.Caveat, fontSize = 18.sp),
+                decorationBox = { inner ->
+                    if (card.text.isEmpty()) Text("Not kartı...", color = Color(0x882C221A), fontFamily = AjandistFonts.Caveat, fontSize = 18.sp)
+                    inner()
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    // Draggable PNG & Emoji Stickers anywhere on the entire page (header, agenda, notes, corners!)
+    page.stickers.forEach { st ->
+        var dragX by remember(st.id, st.x) { mutableFloatStateOf(st.x * sheetW) }
+        var dragY by remember(st.id, st.y) { mutableFloatStateOf(st.y * sheetH) }
+        val isSelected = selectedStickerId == st.id
+        val baseDp = if (st.assetPath.isNotEmpty()) 84f else 44f
+        val sizeDp = (baseDp * st.scale).dp
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .offset { IntOffset((dragX - baseDp * st.scale * 0.5f).roundToInt(), (dragY - baseDp * st.scale * 0.5f).roundToInt()) }
+                .pointerInput(st.id, drawMode) {
+                    if (!drawMode) {
+                        detectDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragX = (dragX + dragAmount.x).coerceIn(16f, sheetW - 16f)
+                                dragY = (dragY + dragAmount.y).coerceIn(16f, sheetH - 16f)
+                            },
+                            onDragEnd = { vm.moveSticker(st.id, dragX / sheetW, dragY / sheetH) }
+                        )
+                    }
+                }
+        ) {
+            if (isSelected && !drawMode) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(AjandistColors.Raised)
+                        .border(1.dp, AjandistColors.BorderStrong, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Remove,
+                        contentDescription = "Küçült",
+                        tint = AjandistColors.Text,
+                        modifier = Modifier.size(20.dp).clickable { vm.scaleSticker(st.id, -0.2f) }.padding(2.dp)
+                    )
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = "Büyüt",
+                        tint = AjandistColors.Text,
+                        modifier = Modifier.size(20.dp).clickable { vm.scaleSticker(st.id, +0.2f) }.padding(2.dp)
+                    )
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = "Sil",
+                        tint = AjandistColors.Danger,
+                        modifier = Modifier.size(20.dp).clickable {
+                            selectedStickerId = null
+                            vm.removeSticker(st.id)
+                        }.padding(2.dp)
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(sizeDp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .then(
+                        if (isSelected) Modifier.border(1.5.dp, AjandistColors.Foil, RoundedCornerShape(8.dp))
+                        else Modifier
+                    )
+                    .clickable(enabled = !drawMode) {
+                        selectedStickerId = if (isSelected) null else st.id
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (st.assetPath.isNotEmpty()) {
+                    val bmp = rememberAssetBitmap(st.assetPath)
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = "Çıkartma",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                } else {
+                    Text(st.glyph, fontSize = (32f * st.scale).sp)
+                }
             }
         }
     }
