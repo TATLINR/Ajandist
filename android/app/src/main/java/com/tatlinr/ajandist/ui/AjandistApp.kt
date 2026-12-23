@@ -22,8 +22,11 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Today
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -236,5 +239,44 @@ fun AjandistApp(vm: PlannerViewModel) {
     }
     if (showSearch) {
         SearchDialog(vm = vm, onSelectDate = vm::selectDate, onDismiss = { showSearch = false })
+    }
+    if (state.showYearEndPrompt) {
+        val curYear = state.snapshot.cover.year
+        val nextYear = curYear + 1
+        AlertDialog(
+            onDismissRequest = vm::dismissYearEndPrompt,
+            containerColor = AjandistColors.Raised,
+            title = {
+                Text(
+                    text = "$curYear Ajandası Sona Erdi",
+                    color = AjandistColors.Text,
+                    fontFamily = AjandistFonts.Playfair,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Her ajanda yalnızca kendi yılını (1 Ocak – 31 Aralık $curYear) kapsar. $nextYear yılına devam etmek için yeni bir ajanda oluşturmalısın.",
+                    color = AjandistColors.TextBody,
+                    fontSize = 14.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { vm.createNotebook("Ajandam $nextYear", nextYear) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AjandistColors.Cloth,
+                        contentColor = AjandistColors.PaperLight
+                    )
+                ) {
+                    Text("$nextYear Ajandası Oluştur")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissYearEndPrompt) {
+                    Text("Kapat")
+                }
+            }
+        )
     }
 }

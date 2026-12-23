@@ -154,11 +154,28 @@ fun SidebarDrawerContent(
                 fontSize = 14.sp
             )
             Row {
-                IconButton(onClick = { shownMonth = shownMonth.minusMonths(1) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Önceki ay", tint = AjandistColors.TextMuted)
+                val coverYear = state.snapshot.cover.year
+                IconButton(
+                    onClick = { if (shownMonth.monthValue > 1) shownMonth = shownMonth.minusMonths(1) },
+                    enabled = shownMonth.monthValue > 1,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Önceki ay",
+                        tint = if (shownMonth.monthValue > 1) AjandistColors.TextMuted else AjandistColors.TextFaint
+                    )
                 }
-                IconButton(onClick = { shownMonth = shownMonth.plusMonths(1) }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Sonraki ay", tint = AjandistColors.TextMuted)
+                IconButton(
+                    onClick = { if (shownMonth.monthValue < 12) shownMonth = shownMonth.plusMonths(1) },
+                    enabled = shownMonth.monthValue < 12,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Sonraki ay",
+                        tint = if (shownMonth.monthValue < 12) AjandistColors.TextMuted else AjandistColors.TextFaint
+                    )
                 }
             }
         }

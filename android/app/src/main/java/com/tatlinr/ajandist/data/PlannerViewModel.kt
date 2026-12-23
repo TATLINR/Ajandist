@@ -31,7 +31,8 @@ data class PlannerUiState(
     val penColorHex: String = "#3F6F95",
     val penWidth: Float = 5f,
     val searchQuery: String = "",
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val showYearEndPrompt: Boolean = false
 ) {
     val dateKey: String get() = selectedDate.toString()
     val currentPage: DayPage get() = snapshot.pages[dateKey] ?: DayPage()
@@ -89,20 +90,55 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     fun openPlanner() = selectSection(AppSection.DAILY)
 
+    private fun yearStart(snap: PlannerSnapshot = _state.value.snapshot): LocalDate =
+        LocalDate.of(snap.cover.year, 1, 1)
+
+    private fun yearEnd(snap: PlannerSnapshot = _state.value.snapshot): LocalDate =
+        LocalDate.of(snap.cover.year, 12, 31)
+
     fun selectDate(date: LocalDate) {
+        val start = yearStart()
+        val end = yearEnd()
+        if (date.isAfter(end)) {
+            _state.update { it.copy(selectedDate = end, showYearEndPrompt = true) }
+            return
+        }
+        val clamped = if (date.isBefore(start)) start else date
         undoStack.clear()
         redoStack.clear()
-        _state.update { it.copy(selectedDate = date, section = AppSection.DAILY) }
+        _state.update { it.copy(selectedDate = clamped, section = AppSection.DAILY, showYearEndPrompt = false) }
     }
 
     fun stepDay(delta: Long) {
-        val next = _state.value.selectedDate.plusDays(delta)
+        val cur = _state.value.selectedDate
+        val next = cur.plusDays(delta)
+        val start = yearStart()
+        val end = yearEnd()
+        if (next.isAfter(end)) {
+            _state.update { it.copy(showYearEndPrompt = true) }
+            return
+        }
+        if (next.isBefore(start)) {
+            showStatus("Bu ajanda yalnızca ${_state.value.snapshot.cover.year} yılını kapsar.")
+            return
+        }
         selectDate(next)
     }
 
     fun goToday() {
         val today = LocalDate.now()
-        selectDate(today)
+        val start = yearStart()
+        val end = yearEnd()
+        val target = when {
+            today.isBefore(start) -> start
+            today.isAfter(end) -> end
+            else -> today
+        }
+        selectDate(target)
+    }
+
+    fun dismissYearEndPrompt() {
+        _state.update { it.copy(showYearEndPrompt = false) }
     }
 
     fun toggleDarkPage() {
@@ -129,19 +165,24 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun createNotebook(name: String) {
-        val clean = name.trim().ifEmpty { "Yeni Ajanda" }.take(32)
+    fun createNotebook(name: String, year: Int? = null) {
+        val targetYear = year ?: LocalDate.now().year.coerceAtLeast(2026)
+        val clean = name.trim().ifEmpty { "Ajandam $targetYear" }.take(32)
         val id = UUID.randomUUID().toString().take(8)
         val updatedList = _state.value.notebooks + NotebookMeta(id, clean)
         repo.saveNotebooks(updatedList)
-        val fresh = PlannerSnapshot()
+        val fresh = PlannerSnapshot(cover = CoverData(year = targetYear))
         repo.saveSnapshot(id, fresh)
+        val today = LocalDate.now()
+        val initialDate = if (today.year == targetYear) today else LocalDate.of(targetYear, 1, 1)
         _state.update {
             it.copy(
                 notebooks = updatedList,
                 activeNotebookId = id,
                 snapshot = fresh,
+                selectedDate = initialDate,
                 section = AppSection.COVER,
+                showYearEndPrompt = false,
                 statusMessage = "$clean oluşturuldu"
             )
         }
@@ -184,6 +225,10 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun carryUnfinishedToTomorrow() {
+        if (!_state.value.selectedDate.isBefore(yearEnd())) {
+            _state.update { it.copy(showYearEndPrompt = true) }
+            return
+        }
         val currentKey = _state.value.dateKey
         val nextKey = _state.value.selectedDate.plusDays(1).toString()
         val currentTodos = _state.value.currentPage.todos
