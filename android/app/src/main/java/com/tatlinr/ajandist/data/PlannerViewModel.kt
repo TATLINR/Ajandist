@@ -275,10 +275,19 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     // Stickers & Note cards
     fun addSticker(glyph: String) {
         val count = _state.value.currentPage.stickers.size
-        val spots = listOf(0.75f to 0.25f, 0.25f to 0.32f, 0.72f to 0.62f, 0.30f to 0.68f)
+        val spots = listOf(0.74f to 0.26f, 0.26f to 0.34f, 0.72f to 0.62f, 0.30f to 0.68f)
         val (sx, sy) = spots[count % spots.size]
         updateCurrentPage { page ->
-            page.copy(stickers = page.stickers + StickerItem(UUID.randomUUID().toString().take(8), glyph, sx, sy))
+            page.copy(stickers = page.stickers + StickerItem(UUID.randomUUID().toString().take(8), glyph = glyph, x = sx, y = sy))
+        }
+    }
+
+    fun addImageSticker(assetPath: String) {
+        val count = _state.value.currentPage.stickers.size
+        val spots = listOf(0.72f to 0.28f, 0.28f to 0.36f, 0.70f to 0.62f, 0.32f to 0.66f)
+        val (sx, sy) = spots[count % spots.size]
+        updateCurrentPage { page ->
+            page.copy(stickers = page.stickers + StickerItem(UUID.randomUUID().toString().take(8), assetPath = assetPath, x = sx, y = sy, scale = 1.0f))
         }
     }
 
@@ -286,7 +295,17 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         updateCurrentPage { page ->
             page.copy(
                 stickers = page.stickers.map {
-                    if (it.id == id) it.copy(x = nx.coerceIn(0.05f, 0.95f), y = ny.coerceIn(0.05f, 0.95f)) else it
+                    if (it.id == id) it.copy(x = nx.coerceIn(0.06f, 0.94f), y = ny.coerceIn(0.06f, 0.94f)) else it
+                }
+            )
+        }
+    }
+
+    fun scaleSticker(id: String, delta: Float) {
+        updateCurrentPage { page ->
+            page.copy(
+                stickers = page.stickers.map {
+                    if (it.id == id) it.copy(scale = (it.scale + delta).coerceIn(0.55f, 2.4f)) else it
                 }
             )
         }

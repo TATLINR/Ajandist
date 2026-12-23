@@ -27,7 +27,8 @@ data class StrokeData(
 @Serializable
 data class StickerItem(
     val id: String,
-    val glyph: String,
+    val glyph: String = "",
+    val assetPath: String = "",
     val x: Float = 0.5f,
     val y: Float = 0.5f,
     val scale: Float = 1f
@@ -138,6 +139,24 @@ val COVER_DESIGNS = listOf(
     CoverDesignDef("almond-blossom", "Badem Çiçeği", "covers/almond-blossom.jpg", "#2D424B"),
     CoverDesignDef("burgundy-plaid", "Bordo Ekose", "covers/burgundy-plaid.jpg", "#4D171C"),
     CoverDesignDef("ataturk-kocatepe", "Atatürk Kocatepe", "covers/ataturk-kocatepe.jpg", "#1C2A35")
+)
+
+data class StickerPackDef(
+    val id: String,
+    val title: String
+)
+
+val STICKER_PACKS = listOf(
+    StickerPackDef("turkiye", "Türkiye"),
+    StickerPackDef("winter", "Kış & Yılbaşı"),
+    StickerPackDef("midnight", "Gece Mavisi"),
+    StickerPackDef("lavender", "Lavanta"),
+    StickerPackDef("lace", "Dantel Bantlar"),
+    StickerPackDef("mood", "Mod & Mizah"),
+    StickerPackDef("cats", "Kediler"),
+    StickerPackDef("cozy", "Günlük & Kahve"),
+    StickerPackDef("botanical", "Botanik"),
+    StickerPackDef("autumn", "Sonbahar")
 )
 
 val DEFAULT_HOURS = (8..22).map { "%02d:00".format(it) }
