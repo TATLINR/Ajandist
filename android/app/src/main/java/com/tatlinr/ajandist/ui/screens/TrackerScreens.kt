@@ -3,10 +3,11 @@ package com.tatlinr.ajandist.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,6 +113,7 @@ fun YearlyLogScreen(state: PlannerUiState, vm: PlannerViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HabitTrackerScreen(state: PlannerUiState, vm: PlannerViewModel) {
     val paperBg = if (state.darkPage) AjandistColors.PaperDark else AjandistColors.PaperLight
@@ -162,9 +164,10 @@ fun HabitTrackerScreen(state: PlannerUiState, vm: PlannerViewModel) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Sil", tint = paperSoft, modifier = Modifier.size(16.dp))
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     for (day in 1..ym.lengthOfMonth()) {
                         val iso = LocalDate.of(ym.year, ym.monthValue, day).toString()

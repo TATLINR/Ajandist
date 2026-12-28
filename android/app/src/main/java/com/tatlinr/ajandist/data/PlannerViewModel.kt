@@ -54,16 +54,18 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         val notebooks = repo.loadNotebooks()
         val firstId = notebooks.first().id
         val snap = repo.loadSnapshot(firstId)
-        val today = LocalDate.now()
-        val initialDate = if (today.year == snap.cover.year) today else LocalDate.of(snap.cover.year, 1, 1)
         return PlannerUiState(
             notebooks = notebooks,
             activeNotebookId = firstId,
             snapshot = snap,
-            selectedDate = initialDate,
+            selectedDate = todayWithin(snap.cover.year),
             section = AppSection.COVER
         )
     }
+
+    /** Today, or the nearest day of [year] when today falls outside the planner's own year. */
+    private fun todayWithin(year: Int): LocalDate =
+        LocalDate.now().coerceIn(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
 
     private fun updateSnapshot(transform: (PlannerSnapshot) -> PlannerSnapshot) {
         _state.update { current ->
@@ -109,6 +111,14 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(selectedDate = clamped, section = AppSection.DAILY, showYearEndPrompt = false) }
     }
 
+    /** The reader turned the page by hand; only the open day changes. */
+    fun onPageTurned(date: LocalDate) {
+        if (date == _state.value.selectedDate || date.year != _state.value.snapshot.cover.year) return
+        undoStack.clear()
+        redoStack.clear()
+        _state.update { it.copy(selectedDate = date) }
+    }
+
     fun stepDay(delta: Long) {
         val cur = _state.value.selectedDate
         val next = cur.plusDays(delta)
@@ -125,16 +135,12 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         selectDate(next)
     }
 
-    fun goToday() {
-        val today = LocalDate.now()
-        val start = yearStart()
-        val end = yearEnd()
-        val target = when {
-            today.isBefore(start) -> start
-            today.isAfter(end) -> end
-            else -> today
-        }
-        selectDate(target)
+    fun goToday() = selectDate(todayWithin(_state.value.snapshot.cover.year))
+
+    /** Notebook that already covers the year after the active one, if there is one. */
+    fun nextYearNotebook(): NotebookMeta? {
+        val nextYear = _state.value.snapshot.cover.year + 1
+        return _state.value.notebooks.firstOrNull { repo.loadSnapshot(it.id).cover.year == nextYear }
     }
 
     fun dismissYearEndPrompt() {
@@ -147,7 +153,11 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
 
     // Cover updates
     fun updateCover(transform: (CoverData) -> CoverData) {
+        val oldYear = _state.value.snapshot.cover.year
         updateSnapshot { it.copy(cover = transform(it.cover)) }
+        // The open day must always belong to the planner's year.
+        val year = _state.value.snapshot.cover.year
+        if (year != oldYear) _state.update { it.copy(selectedDate = todayWithin(year)) }
     }
 
     fun selectCoverDesign(designId: String) {
@@ -158,10 +168,16 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     // Notebook management
     fun selectNotebook(id: String) {
         val snap = repo.loadSnapshot(id)
-        val today = LocalDate.now()
-        val date = if (today.year == snap.cover.year) today else LocalDate.of(snap.cover.year, 1, 1)
+        undoStack.clear()
+        redoStack.clear()
         _state.update {
-            it.copy(activeNotebookId = id, snapshot = snap, selectedDate = date, section = AppSection.COVER)
+            it.copy(
+                activeNotebookId = id,
+                snapshot = snap,
+                selectedDate = todayWithin(snap.cover.year),
+                section = AppSection.COVER,
+                showYearEndPrompt = false
+            )
         }
     }
 
@@ -173,14 +189,14 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
         repo.saveNotebooks(updatedList)
         val fresh = PlannerSnapshot(cover = CoverData(year = targetYear))
         repo.saveSnapshot(id, fresh)
-        val today = LocalDate.now()
-        val initialDate = if (today.year == targetYear) today else LocalDate.of(targetYear, 1, 1)
+        undoStack.clear()
+        redoStack.clear()
         _state.update {
             it.copy(
                 notebooks = updatedList,
                 activeNotebookId = id,
                 snapshot = fresh,
-                selectedDate = initialDate,
+                selectedDate = todayWithin(targetYear),
                 section = AppSection.COVER,
                 showYearEndPrompt = false,
                 statusMessage = "$clean oluşturuldu"
@@ -369,6 +385,16 @@ class PlannerViewModel(application: Application) : AndroidViewModel(application)
     fun updateNoteCard(id: String, text: String) {
         updateCurrentPage { page ->
             page.copy(notes = page.notes.map { if (it.id == id) it.copy(text = text) else it })
+        }
+    }
+
+    fun moveNoteCard(id: String, nx: Float, ny: Float) {
+        updateCurrentPage { page ->
+            page.copy(
+                notes = page.notes.map {
+                    if (it.id == id) it.copy(x = nx.coerceIn(0.06f, 0.94f), y = ny.coerceIn(0.06f, 0.94f)) else it
+                }
+            )
         }
     }
 
