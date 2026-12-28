@@ -2,6 +2,7 @@ package com.tatlinr.ajandist.ui.theme
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -72,12 +73,18 @@ fun rememberAssetBitmap(assetPath: String?): ImageBitmap? {
     }
 }
 
+// Covers and stickers are drawn by several screens; decoding them again mid-animation drops frames.
+private val assetBitmaps = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+}
+
 private fun loadAssetBitmap(context: Context, assetPath: String): ImageBitmap? {
+    assetBitmaps.get(assetPath)?.let { return it }
     return runCatching {
         context.assets.open(assetPath).use { stream ->
             BitmapFactory.decodeStream(stream)?.asImageBitmap()
         }
-    }.getOrNull()
+    }.getOrNull()?.also { assetBitmaps.put(assetPath, it) }
 }
 
 private val DarkScheme = darkColorScheme(

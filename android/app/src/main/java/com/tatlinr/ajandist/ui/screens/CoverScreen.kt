@@ -1,11 +1,9 @@
 package com.tatlinr.ajandist.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,17 +14,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -43,14 +46,20 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -58,24 +67,32 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import com.tatlinr.ajandist.data.COVER_DESIGNS
 import com.tatlinr.ajandist.data.CoverData
 import com.tatlinr.ajandist.data.CoverDesignDef
 import com.tatlinr.ajandist.ui.theme.AjandistColors
+import com.tatlinr.ajandist.ui.turnCameraDistance
 import com.tatlinr.ajandist.ui.theme.AjandistFonts
 import com.tatlinr.ajandist.ui.theme.parseColorHex
 import com.tatlinr.ajandist.ui.theme.rememberAssetBitmap
+import kotlin.math.absoluteValue
+import kotlin.math.acos
+import kotlinx.coroutines.launch
 
 /**
- * Clean non-scrolling two-stage hardcover opening:
- *   Stage 0: Closed Front Cover + bottom 6-cover thumbnail strip (tap cover or swipe left to swing open)
- *   Stage 1: Inside Cover underneath (revealed as the front cover swings open from its left spine)
+ * Two-stage hardcover opening:
+ *   Stage 0: Closed front cover + cover thumbnail strip (tap, or drag left to swing it open)
+ *   Stage 1: Inside cover, which grows out of the book's own outline as the cover swings away
  */
 @Composable
 fun CoverScreen(
@@ -87,15 +104,38 @@ fun CoverScreen(
     onOpenDaily: () -> Unit,
     onOpenYearly: () -> Unit
 ) {
+    // 0f = closed, 1f = the cover stands edge-on at its spine and the inside is fully open
+    val swing = remember { Animatable(0f) }
     var opened by remember { mutableStateOf(false) }
-    var dragAccum by remember { mutableFloatStateOf(0f) }
+    var bookBounds by remember { mutableStateOf(Rect.Zero) }
+    var area by remember { mutableStateOf(Rect.Zero) }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
 
-    // 0f = closed, 1f = swung open from the left spine
-    val openProgress by animateFloatAsState(
-        targetValue = if (opened) 1f else 0f,
-        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
-        label = "coverSwing"
-    )
+    // The open book's outline: exactly the closed book at first, then widening to the whole area
+    // while the cover is already turned well away. Page and cover both follow it.
+    fun outline(): Rect {
+        val growth = ((swing.value - 0.4f) / 0.6f).coerceIn(0f, 1f)
+        return lerp(bookBounds, area, growth)
+    }
+
+    fun settle(open: Boolean) {
+        opened = open
+        if (!open) focus.clearFocus()
+        scope.launch {
+            // Building the inside pages takes a few frames; do it before the cover starts to move.
+            if (open && swing.value == 0f) repeat(2) { withFrameNanos { } }
+            val left = (swing.value - if (open) 1f else 0f).absoluteValue
+            swing.animateTo(
+                if (open) 1f else 0f,
+                tween((560 * left).toInt().coerceAtLeast(180), easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val insideVisible by remember { derivedStateOf { opened || swing.value > 0f } }
+    val frontVisible by remember { derivedStateOf { swing.value < 1f } }
+
+    BackHandler(enabled = opened) { settle(false) }
 
     val activeDesign = COVER_DESIGNS.firstOrNull { it.id == cover.design } ?: COVER_DESIGNS.first()
     val paperBg = if (darkPage) AjandistColors.PaperDark else AjandistColors.PaperLight
@@ -106,32 +146,43 @@ fun CoverScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(opened) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragAccum = 0f },
-                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
-                    onDragEnd = {
-                        if (!opened && dragAccum < -65f) {
-                            opened = true
-                        } else if (opened && dragAccum > 65f) {
-                            opened = false
-                        } else if (opened && dragAccum < -95f) {
-                            onOpenDaily()
-                        }
-                        dragAccum = 0f
+            .pointerInput(Unit) {
+                var pulled = 0f
+                var from = 0f
+                fun release() {
+                    when {
+                        from == 1f && pulled < -96.dp.toPx() -> onOpenDaily()
+                        else -> settle(if (from < 0.5f) swing.value > 0.2f else swing.value > 0.8f)
                     }
-                )
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        pulled = 0f
+                        from = swing.value
+                    },
+                    onDragEnd = ::release,
+                    onDragCancel = ::release
+                ) { _, dragAmount ->
+                    pulled += dragAmount
+                    val width = bookBounds.width.takeIf { it > 0f } ?: size.width.toFloat()
+                    scope.launch { swing.snapTo((from - pulled / width).coerceIn(0f, 1f)) }
+                }
             }
-            .padding(horizontal = if (isTablet) 28.dp else 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (isTablet) 28.dp else 14.dp, vertical = 10.dp)
+            .onGloballyPositioned { area = Rect(it.positionInRoot(), it.size.toSize()) },
         contentAlignment = Alignment.Center
     ) {
-        // ── UNDERNEATH: INSIDE COVER (fades in smoothly as cover swings open) ──
-        if (openProgress > 0.05f) {
+        // ── UNDERNEATH: INSIDE COVER, clipped to the book and widening to the full area ──
+        if (insideVisible) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = ((openProgress - 0.05f) / 0.55f).coerceIn(0f, 1f)
+                        val outline = outline().translate(-area.topLeft)
+                        clip = swing.value < 1f
+                        shape = GenericShape { _, _ ->
+                            addRoundRect(RoundRect(outline, CornerRadius(12.dp.toPx())))
+                        }
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -150,7 +201,7 @@ fun CoverScreen(
                             paperSoft = paperSoft,
                             paperRule = paperRule,
                             onUpdateCover = onUpdateCover,
-                            onBackToCover = { opened = false },
+                            onBackToCover = { settle(false) },
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                         InsideQuestionsPage(
@@ -174,7 +225,7 @@ fun CoverScreen(
                         paperSoft = paperSoft,
                         paperRule = paperRule,
                         onUpdateCover = onUpdateCover,
-                        onBackToCover = { opened = false },
+                        onBackToCover = { settle(false) },
                         onOpenDaily = onOpenDaily,
                         onOpenYearly = onOpenYearly,
                         modifier = Modifier.fillMaxSize()
@@ -184,7 +235,7 @@ fun CoverScreen(
         }
 
         // ── ON TOP: FRONT HARDCOVER BOOK (swings open from left spine!) ────────
-        if (openProgress < 0.96f) {
+        if (frontVisible) {
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -200,17 +251,16 @@ fun CoverScreen(
                     FrontHardcoverBook(
                         cover = cover,
                         design = activeDesign,
-                        openProgress = openProgress,
-                        onTapOpen = { opened = true },
+                        swing = { swing.value },
+                        outline = ::outline,
+                        onPlaced = { bookBounds = it },
+                        onTapOpen = { settle(true) },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = !opened,
-                    enter = fadeIn(tween(220)),
-                    exit = fadeOut(tween(180))
-                ) {
+                // Only fades: if it left the layout, the book would change size mid-swing.
+                Box(Modifier.graphicsLayer { alpha = (1f - swing.value * 3f).coerceIn(0f, 1f) }) {
                     CoverDesignStrip(
                         selectedId = cover.design,
                         selectedTitle = activeDesign.title,
@@ -226,13 +276,16 @@ fun CoverScreen(
 private fun FrontHardcoverBook(
     cover: CoverData,
     design: CoverDesignDef,
-    openProgress: Float,
+    swing: () -> Float,
+    outline: () -> Rect,
+    onPlaced: (Rect) -> Unit,
     onTapOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val trimColor = parseColorHex(design.trimHex, AjandistColors.Cloth)
     val coverBitmap = rememberAssetBitmap(design.assetPath)
     val emblemBitmap = rememberAssetBitmap("emblem.png")
+    var placed by remember { mutableStateOf(Rect.Zero) }
 
     BoxWithConstraints(
         modifier = modifier,
@@ -245,16 +298,28 @@ private fun FrontHardcoverBook(
         Box(
             modifier = Modifier
                 .size(width = bookW, height = bookH)
+                .onGloballyPositioned {
+                    val bounds = Rect(it.positionInRoot(), it.size.toSize())
+                    placed = bounds
+                    onPlaced(bounds)
+                }
                 .graphicsLayer {
+                    if (!placed.isEmpty) {
+                        val target = outline()
+                        translationX = target.left - placed.left
+                        translationY = target.center.y - placed.center.y
+                        scaleX = target.width / placed.width
+                        scaleY = target.height / placed.height
+                    }
                     transformOrigin = TransformOrigin(0f, 0.5f)
-                    rotationY = -openProgress * 105f
-                    cameraDistance = 16f * density
-                    alpha = (1f - ((openProgress - 0.62f) / 0.34f).coerceIn(0f, 1f))
+                    // The free edge travels evenly, so it stays under a dragging finger.
+                    rotationY = -Math.toDegrees(acos(1.0 - swing())).toFloat()
+                    cameraDistance = turnCameraDistance(size.width)
                 }
                 .clip(RoundedCornerShape(12.dp))
                 .background(trimColor)
                 .border(1.dp, AjandistColors.Foil.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                .clickable(enabled = openProgress < 0.1f, onClick = onTapOpen)
+                .clickable(onClick = onTapOpen)
         ) {
             if (coverBitmap != null) {
                 Image(
@@ -342,7 +407,8 @@ private fun FrontHardcoverBook(
                     .padding(horizontal = 14.dp, vertical = 6.dp)
             ) {
                 Text(
-                    text = "Açmak için dokun veya sola kaydır →",
+                    text = if (bookW < 240.dp) "Dokun veya kaydır" else "Açmak için dokun veya sola kaydır",
+                    maxLines = 1,
                     color = Color(0xFFFAF5EA),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium
@@ -432,14 +498,14 @@ private fun SingleInsideCoverPage(
             .background(trimColor)
             .padding(8.dp)
     ) {
-        Column(
+        ScrollingPage(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(10.dp))
-                .background(paperBg)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .background(paperBg),
+            padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -511,10 +577,10 @@ private fun SingleInsideCoverPage(
                 onChange = { v -> onUpdateCover { it.copy(note = v) } }
             )
 
-            Spacer(Modifier.weight(1f))
+            }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
@@ -560,14 +626,12 @@ private fun InsideIdentityPage(
             .background(trimColor)
             .padding(12.dp)
     ) {
-        Column(
+        ScrollingPage(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(8.dp))
-                .background(paperBg)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .background(paperBg),
+            padding = PaddingValues(24.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 TextButton(onClick = onBackToCover) {
@@ -627,13 +691,12 @@ private fun InsideQuestionsPage(
     onOpenYearly: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    ScrollingPage(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(paperBg)
-            .border(1.dp, paperRule, RoundedCornerShape(14.dp))
-            .padding(24.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .border(1.dp, paperRule, RoundedCornerShape(14.dp)),
+        padding = PaddingValues(24.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
@@ -655,22 +718,43 @@ private fun InsideQuestionsPage(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onOpenYearly,
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = paperInk)
-            ) { Text("Yıllık Takip") }
+            ) { Text("Yıllık", maxLines = 1) }
             Button(
                 onClick = onOpenDaily,
                 modifier = Modifier.weight(1.4f),
                 colors = ButtonDefaults.buttonColors(containerColor = AjandistColors.Cloth, contentColor = Color(0xFFFAF5EA))
             ) {
-                Text("Ajandayı Aç")
+                Text("Ajandayı Aç", maxLines = 1)
                 Spacer(Modifier.width(4.dp))
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
+
+/** Spreads its content over the full page, and scrolls when the page is too short for it. */
+@Composable
+private fun ScrollingPage(
+    modifier: Modifier,
+    padding: PaddingValues,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    BoxWithConstraints(modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(padding),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content
+        )
     }
 }
 

@@ -1,5 +1,10 @@
 package com.tatlinr.ajandist.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -108,6 +114,9 @@ fun AjandistApp(vm: PlannerViewModel) {
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(AjandistColors.Bg)) {
             val isTablet = maxWidth >= 680.dp
+            // A phone on its side has no height to spare for a bottom bar.
+            val navOnTop = isTablet || (maxHeight < 480.dp && maxWidth >= 560.dp)
+            val narrow = maxWidth < 360.dp
 
             Scaffold(
                 containerColor = AjandistColors.Bg,
@@ -146,7 +155,7 @@ fun AjandistApp(vm: PlannerViewModel) {
                             }
                         },
                         actions = {
-                            if (isTablet) {
+                            if (navOnTop) {
                                 TextButton(onClick = vm::goToday) { Text("Bugün", color = AjandistColors.Foil) }
                                 TextButton(onClick = { vm.selectSection(AppSection.YEARLY) }) { Text("Yıllık") }
                                 TextButton(onClick = { vm.selectSection(AppSection.HABITS) }) { Text("Alışkanlık") }
@@ -155,12 +164,15 @@ fun AjandistApp(vm: PlannerViewModel) {
                             IconButton(onClick = { showSearch = true }) {
                                 Icon(Icons.Rounded.Search, contentDescription = "Ara", tint = AjandistColors.Text)
                             }
-                            IconButton(onClick = vm::toggleDarkPage) {
-                                Icon(
-                                    Icons.Rounded.DarkMode,
-                                    contentDescription = "Koyu kâğıt",
-                                    tint = if (state.darkPage) AjandistColors.Foil else AjandistColors.TextMuted
-                                )
+                            // Also in the menu; on narrow screens the date needs the room.
+                            if (!narrow) {
+                                IconButton(onClick = vm::toggleDarkPage) {
+                                    Icon(
+                                        Icons.Rounded.DarkMode,
+                                        contentDescription = "Koyu kâğıt",
+                                        tint = if (state.darkPage) AjandistColors.Foil else AjandistColors.TextMuted
+                                    )
+                                }
                             }
                             IconButton(onClick = { showReminders = true }) {
                                 BadgedBox(
@@ -177,30 +189,39 @@ fun AjandistApp(vm: PlannerViewModel) {
                     )
                 },
                 bottomBar = {
-                    if (!isTablet) {
+                    if (!navOnTop) {
+                        val itemColors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = AjandistColors.Foil,
+                            selectedTextColor = AjandistColors.Foil,
+                            indicatorColor = AjandistColors.Foil.copy(alpha = 0.18f)
+                        )
                         NavigationBar(
                             containerColor = AjandistColors.Sunk,
                             tonalElevation = 0.dp
                         ) {
                             NavigationBarItem(
+                                colors = itemColors,
                                 selected = state.section == AppSection.DAILY,
                                 onClick = { vm.selectSection(AppSection.DAILY) },
                                 icon = { Icon(Icons.Rounded.Today, contentDescription = "Gün") },
                                 label = { Text("Gün", fontSize = 11.sp) }
                             )
                             NavigationBarItem(
+                                colors = itemColors,
                                 selected = state.section == AppSection.YEARLY,
                                 onClick = { vm.selectSection(AppSection.YEARLY) },
                                 icon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = "Yıllık") },
                                 label = { Text("Yıllık", fontSize = 11.sp) }
                             )
                             NavigationBarItem(
+                                colors = itemColors,
                                 selected = state.section == AppSection.HABITS,
                                 onClick = { vm.selectSection(AppSection.HABITS) },
                                 icon = { Icon(Icons.Rounded.CheckCircleOutline, contentDescription = "Alışkanlık") },
                                 label = { Text("Alışkanlık", fontSize = 11.sp) }
                             )
                             NavigationBarItem(
+                                colors = itemColors,
                                 selected = state.section == AppSection.COVER,
                                 onClick = { vm.selectSection(AppSection.COVER) },
                                 icon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = "Kapak") },
@@ -211,23 +232,30 @@ fun AjandistApp(vm: PlannerViewModel) {
                 }
             ) { innerPadding ->
                 Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                    when (state.section) {
-                        AppSection.COVER -> CoverScreen(
-                            cover = state.snapshot.cover,
-                            darkPage = state.darkPage,
-                            isTablet = isTablet,
-                            onUpdateCover = vm::updateCover,
-                            onSelectDesign = vm::selectCoverDesign,
-                            onOpenDaily = vm::openPlanner,
-                            onOpenYearly = { vm.selectSection(AppSection.YEARLY) }
-                        )
-                        AppSection.DAILY -> DailyPlannerScreen(
-                            state = state,
-                            isTablet = isTablet,
-                            vm = vm
-                        )
-                        AppSection.YEARLY -> YearlyLogScreen(state = state, vm = vm)
-                        AppSection.HABITS -> HabitTrackerScreen(state = state, vm = vm)
+                    // The new page fades in over the old one, which stays put: no dark gap in between.
+                    AnimatedContent(
+                        targetState = state.section,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(1, delayMillis = 180)) },
+                        label = "section"
+                    ) { section ->
+                        when (section) {
+                            AppSection.COVER -> CoverScreen(
+                                cover = state.snapshot.cover,
+                                darkPage = state.darkPage,
+                                isTablet = isTablet,
+                                onUpdateCover = vm::updateCover,
+                                onSelectDesign = vm::selectCoverDesign,
+                                onOpenDaily = vm::openPlanner,
+                                onOpenYearly = { vm.selectSection(AppSection.YEARLY) }
+                            )
+                            AppSection.DAILY -> DailyPlannerScreen(
+                                state = state,
+                                isTablet = isTablet,
+                                vm = vm
+                            )
+                            AppSection.YEARLY -> YearlyLogScreen(state = state, vm = vm)
+                            AppSection.HABITS -> HabitTrackerScreen(state = state, vm = vm)
+                        }
                     }
                 }
             }
@@ -243,6 +271,7 @@ fun AjandistApp(vm: PlannerViewModel) {
     if (state.showYearEndPrompt) {
         val curYear = state.snapshot.cover.year
         val nextYear = curYear + 1
+        val existing = remember(state.activeNotebookId) { vm.nextYearNotebook() }
         AlertDialog(
             onDismissRequest = vm::dismissYearEndPrompt,
             containerColor = AjandistColors.Raised,
@@ -256,20 +285,24 @@ fun AjandistApp(vm: PlannerViewModel) {
             },
             text = {
                 Text(
-                    text = "Her ajanda yalnızca kendi yılını (1 Ocak – 31 Aralık $curYear) kapsar. $nextYear yılına devam etmek için yeni bir ajanda oluşturmalısın.",
+                    text = "Her ajanda yalnızca kendi yılını (1 Ocak – 31 Aralık $curYear) kapsar. " +
+                        if (existing != null) "$nextYear ajandan hazır." else "$nextYear yılına devam etmek için yeni bir ajanda oluşturmalısın.",
                     color = AjandistColors.TextBody,
                     fontSize = 14.sp
                 )
             },
             confirmButton = {
                 Button(
-                    onClick = { vm.createNotebook("Ajandam $nextYear", nextYear) },
+                    onClick = {
+                        if (existing != null) vm.selectNotebook(existing.id)
+                        else vm.createNotebook("Ajandam $nextYear", nextYear)
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AjandistColors.Cloth,
                         contentColor = AjandistColors.PaperLight
                     )
                 ) {
-                    Text("$nextYear Ajandası Oluştur")
+                    Text(if (existing != null) "$nextYear Ajandasını Aç" else "$nextYear Ajandası Oluştur")
                 }
             },
             dismissButton = {
